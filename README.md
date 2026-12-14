@@ -1,0 +1,112 @@
+# NeonNav
+
+**Navegador GPS con estilo GTA para Android y Android Auto.**
+
+Busca un sitio, calcula la ruta y te guía por voz en español sobre un mapa que imita el de GTA VI:
+edificios en relieve, la flecha del jugador y la ruta en rosa, como al marcar una misión. Funciona
+en el móvil y en la pantalla del coche. Está afinado y probado en Gran Canaria.
+
+| GTA VI | GTA VI Noche | GTA V | Vice '86 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/capturas/estilo-gta6.jpg" width="180" alt="Estilo GTA VI: suelo gris claro, edificios lavanda en relieve y mar cian"> | <img src="docs/capturas/estilo-gta6-noche.jpg" width="180" alt="Estilo GTA VI Noche: azul marino, edificios lavanda y mar morado"> | <img src="docs/capturas/estilo-gta5.jpg" width="180" alt="Estilo GTA V: manzanas casi negras y calles gris claro"> | <img src="docs/capturas/estilo-vice86.jpg" width="180" alt="Estilo Vice '86: neón violeta, rosa y cian"> |
+
+Cuatro estilos, con iconos propios, que se cambian con el botón de capas.
+
+## Qué hace
+
+- **Navegación paso a paso**, con voz en español. Sigue guiando con la pantalla apagada o con otra
+  app delante.
+- **Búsqueda como en Google Maps**: por tipo (comida, cafeterías, gasolineras, farmacias…) o por
+  nombre, en lo que se ve en pantalla. Salen todos en el mapa y en una lista, del más cercano al
+  más lejano.
+- **Pueblos, municipios, islas y provincias**, resaltados en el mapa con su contorno.
+- **Fichas de los sitios**: cada uno con su icono en el mapa y, al tocarlo, si está abierto, el
+  horario, la dirección, el teléfono y la web.
+- **Misiones**: las casas de tus amigos, como círculos con su foto. *Iniciar misión* calcula la
+  ruta y al llegar sale **«¡Misión completada!»**.
+- **Misiones secundarias**: tus sitios favoritos, con una estrella en el mapa.
+- **Tu casa y tu coche aparcado**: al desconectar Android Auto, NeonNav apunta dónde has dejado el
+  coche.
+- **Radares**: los 17 radares fijos de Gran Canaria en el mapa, con aviso por voz al acercarte en
+  el sentido que vigilan, y la velocidad media en el tramo de la GC-23.
+- **Android Auto**: el mismo mapa, las búsquedas y las misiones en la pantalla del coche.
+- **Fichas de Google** (opcional): con una clave de Google propia, la ficha de cada sitio trae
+  fotos, valoración y reseñas, y en el móvil la lista de resultados de las búsquedas es la de
+  Google.
+- **Sin cuentas ni servidores propios**: favoritos, misiones, tu casa y tu coche se guardan solo
+  en el móvil.
+
+## Capturas
+
+| Ruta | Navegando, con aviso de radar | Un municipio con su contorno |
+|:---:|:---:|:---:|
+| <img src="docs/capturas/ruta.jpg" width="240" alt="Ruta en rosa por la Avenida Marítima de Las Palmas hasta el Teatro Pérez Galdós, con los radares en el mapa"> | <img src="docs/capturas/radar.jpg" width="240" alt="Guiado con la siguiente maniobra arriba y el aviso de un radar de 80 a 250 metros"> | <img src="docs/capturas/zona-teror.jpg" width="240" alt="El municipio de Teror resaltado con su contorno sobre el relieve"> |
+| **Ficha de una misión** | **Una misión y una misión secundaria** | **Al llegar** |
+| <img src="docs/capturas/mision.jpg" width="240" alt="Ficha de la misión «Atardecer en Las Canteras», con el círculo naranja de Ana en el mapa"> | <img src="docs/capturas/misiones-en-el-mapa.jpg" width="240" alt="El círculo de la misión de Ana y la estrella de un sitio favorito en el mapa"> | <img src="docs/capturas/mision-completada.jpg" width="240" alt="Rótulo «¡Misión completada!» al llegar al destino"> |
+
+Capturas del emulador, en Las Palmas de Gran Canaria y Teror. La misión de Ana es de ejemplo.
+
+## Compilar
+
+Hace falta [Android Studio](https://developer.android.com/studio) y un móvil con Android 8.0 o
+superior.
+
+```powershell
+git clone https://github.com/Andrew-022/NeonNav.git
+cd NeonNav
+.\gradlew.bat assembleRelease
+```
+
+El APK queda en `app\build\outputs\apk\release\app-release.apk`. Las pruebas se pasan con
+`.\gradlew.bat testDebugUnitTest`. Si Gradle se queja de Java, usa el que trae Android Studio:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+```
+
+**Clave de Google** (opcional): escribe `NEONNAV_PLACES_API_KEY=` seguida de tu clave en el archivo
+`local.properties` de la carpeta del proyecto, que no se sube a GitHub. Sin clave, todo funciona con
+OpenStreetMap. Cómo crearla y restringirla, en la
+[sección 7 del LEEME](LEEME.md#7-fichas-de-google-opcional).
+
+La guía completa (instalarla, Android Auto, cómo se usa y cómo crear un estilo) está en el
+[LEEME](LEEME.md).
+
+Hecho con Kotlin, [MapLibre Native](https://maplibre.org/) y la Android for Cars App Library.
+
+## Limitaciones
+
+- Instalada fuera de Google Play, Android Auto no la pone en el menú de apps del coche. Se abre
+  sola si es la última app de navegación que usaste (ver la
+  [sección 2 del LEEME](LEEME.md#2-activarlo-en-android-auto)).
+- No hay tráfico en tiempo real, ni límites de velocidad ni carriles.
+- Necesita internet: el mapa, las búsquedas y las rutas salen de servicios públicos y gratuitos.
+
+## Datos y servicios
+
+| Para qué | De dónde |
+|---|---|
+| Datos del mapa | © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (licencia ODbL) |
+| Teselas del mapa | [OpenFreeMap](https://openfreemap.org/) |
+| Relieve | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen, en AWS ([fuentes](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)) |
+| Rutas | [Valhalla](https://github.com/valhalla/valhalla), en el servidor público de [FOSSGIS](https://www.fossgis.de/) |
+| Búsquedas | [Photon](https://photon.komoot.io/), de komoot |
+| Sitios y contornos | [Nominatim](https://nominatim.org/), de OpenStreetMap |
+| Radares | [DGT](https://www.dgt.es/) y OpenStreetMap |
+| Fichas de Google (opcional) | Places UI Kit de Google, con tu clave |
+
+Son servicios públicos y gratuitos: úsalos con moderación. NeonNav respeta la
+[norma de uso de Nominatim](https://operations.osmfoundation.org/policies/nominatim/) (como mucho
+una consulta por segundo).
+
+## Licencia
+
+Sin licencia: puedes ver el código, pero no copiarlo ni reutilizarlo sin permiso (todos los
+derechos reservados).
+
+## Aviso
+
+NeonNav es un proyecto personal, sin relación con Rockstar Games ni con Take-Two Interactive.
+*Grand Theft Auto* y *GTA* son marcas de Take-Two Interactive. El estilo del mapa está inspirado en
+los juegos, pero los colores y los iconos son propios: no usa logotipos, fuentes ni gráficos de
+Rockstar.
