@@ -109,6 +109,7 @@ class MapController(
     // La N del norte, siempre en el mismo borde que el punto del destino, hacia donde queda el norte.
     private val northBadge = NorthBadgeView(context)
     private var northVisible = false
+    private var northEnabled = true
 
     // El tramo cercano, el punto del borde y la N se recalculan como mucho una vez por fotograma.
     private var overlaysPending = false
@@ -972,9 +973,16 @@ class MapController(
         return RouteOverlays.destinationSpot(frames, inset, origin, probe, toScreen(dest.latLon))
     }
 
-    /** Coloca (o esconde, si aún no hay mapa) la N del norte en el borde del mapa. */
+    /** La N del norte en el borde, sí o no (se quita en Ajustes). */
+    fun setNorthEnabled(on: Boolean) {
+        if (northEnabled == on) return
+        northEnabled = on
+        requestOverlays()
+    }
+
+    /** Coloca (o esconde, si aún no hay mapa o se ha quitado en Ajustes) la N del norte en el borde del mapa. */
     private fun updateNorthEdge() {
-        val spot = if (liveStyle() != null) northSpot() else null
+        val spot = if (northEnabled && liveStyle() != null) northSpot() else null
         if (spot == null) {
             if (northVisible) northBadge.visibility = View.INVISIBLE
             northVisible = false

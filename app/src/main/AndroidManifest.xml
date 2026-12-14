@@ -40,6 +40,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Ajustes (el engranaje de los botones de la derecha) -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings" />
+
         <service
             android:name=".nav.NavigationService"
             android:exported="false"
