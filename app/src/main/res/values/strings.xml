@@ -55,4 +55,15 @@
     <string name="side_mission_name_why">Así saldrá en tus misiones secundarias. Google no deja guardar el nombre de sus sitios, así que pónselo tú.</string>
     <string name="side_mission_name">Nombre</string>
     <string name="side_mission_done">¡Misión secundaria completada!</string>
+    <string name="settings">Ajustes</string>
+    <string name="back">Volver</string>
+    <string name="settings_section_map">Mapa</string>
+    <string name="settings_section_car">Android Auto</string>
+    <string name="settings_north">N de norte</string>
+    <string name="settings_north_summary">Marca en el borde del mapa hacia dónde queda el norte, en el móvil y en el coche.</string>
+    <string name="settings_bars">Barras de vida, blindaje y estamina</string>
+    <string name="settings_bars_summary">Debajo del mapa del coche con el estilo GTA V, como en el radar del juego.</string>
+    <string name="settings_car">Guardar dónde aparcas el coche</string>
+    <string name="settings_car_summary">Al desconectar Android Auto, apunta dónde está el móvil. Si lo desactivas, se olvida el sitio guardado.</string>
+    <string name="settings_car_forgotten">Olvidado dónde estaba el coche</string>
 </resources>

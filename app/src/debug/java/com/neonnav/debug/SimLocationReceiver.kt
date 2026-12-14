@@ -14,8 +14,8 @@ import com.neonnav.nav.NavEngine
  * usa la app). Mientras dura, NeonNav no escucha el GPS de verdad. Solo lo puede mandar adb, que
  * tiene el permiso DUMP:
  *
- *     adb shell am broadcast -n com.neonnav/.debug.SimLocationReceiver --ed lat 28.1 --ed lon -15.4 --ef speed 15 --ef bearing 150
- *     adb shell am broadcast -n com.neonnav/.debug.SimLocationReceiver --ez stop true
+ *     adb shell am broadcast -n com.neonnav.dev/com.neonnav.debug.SimLocationReceiver --ed lat 28.1 --ed lon -15.4 --ef speed 15 --ef bearing 150
+ *     adb shell am broadcast -n com.neonnav.dev/com.neonnav.debug.SimLocationReceiver --ez stop true
  */
 class SimLocationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

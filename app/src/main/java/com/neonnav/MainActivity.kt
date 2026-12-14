@@ -67,6 +67,7 @@ import com.neonnav.model.Bounds
 import com.neonnav.model.Destination
 import com.neonnav.model.LatLon
 import com.neonnav.model.ParkedCar
+import com.neonnav.nav.AppSettings
 import com.neonnav.nav.ManeuverIcons
 import com.neonnav.nav.NavEngine
 import com.neonnav.nav.PlacesStore
@@ -282,6 +283,7 @@ class MainActivity : AppCompatActivity() {
             controller.setMissions(NavEngine.missions.all())
             controller.setSavedSpots(NavEngine.places.home.value, visibleCar())
             controller.setSideMissions(NavEngine.places.favoritesFlow.value)
+            controller.setNorthEnabled(AppSettings.northBadge.value)
             controller.render(NavEngine.state.value)
             NavEngine.location.value?.let { controller.onLocation(it) }
             map.addOnMapLongClickListener { latLng ->
@@ -354,6 +356,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 // Las misiones secundarias (los favoritos), en el mapa en cuanto se guardan o se quitan.
                 launch { NavEngine.places.favoritesFlow.collect { mapController?.setSideMissions(it) } }
+                // La N del norte, si no se ha quitado en Ajustes (también al volver de allí).
+                launch { AppSettings.northBadge.on.collect { mapController?.setNorthEnabled(it) } }
                 launch {
                     // La casa y el coche aparcado (este no, mientras NeonNav está abierto en el coche: vas en él).
                     combine(NavEngine.places.home, NavEngine.places.parkedCar, NavEngine.inCar) { home, car, inCar ->
@@ -1663,6 +1667,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- Botones
 
     private fun setupButtons() {
+        b.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         b.btnTheme.setOnClickListener {
             toast("Estilo: ${NavEngine.cycleTheme()}")
         }
@@ -2031,7 +2036,7 @@ class MainActivity : AppCompatActivity() {
         listOf<View>(b.banner, b.searchCard, b.resultsContainer, b.bottomPanel, b.placeCard).forEach { it.background = card() }
         // La lista de resultados, casi opaca: es mucho texto encima de un mapa lleno de nombres.
         b.resultsSheet.background = card().apply { setColor(ColorUtils.setAlphaComponent(cardColor, 0xF7)) }
-        listOf<View>(b.btnTheme, b.btnMute, b.btnRecenter).forEach { it.background = round() }
+        listOf<View>(b.btnSettings, b.btnTheme, b.btnMute, b.btnRecenter).forEach { it.background = round() }
         val accentList = ColorStateList.valueOf(accent)
         b.btnPrimary.backgroundTintList = accentList
         // Texto negro sobre acentos claros (el rosa de GTA VI, el de Vice '86); blanco sobre los oscuros (el morado de GTA V).

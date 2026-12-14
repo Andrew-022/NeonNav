@@ -168,6 +168,12 @@
             android:orientation="vertical">
 
             <ImageButton
+                android:id="@+id/btnSettings"
+                style="@style/HudButton"
+                android:contentDescription="@string/settings"
+                android:src="@drawable/ic_settings" />
+
+            <ImageButton
                 android:id="@+id/btnTheme"
                 style="@style/HudButton"
                 android:contentDescription="@string/theme"

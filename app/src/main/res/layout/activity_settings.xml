@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ajustes: lo que se puede quitar del mapa y del coche (todo viene activado) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/hud_bg_solid"
+    android:orientation="vertical">
+
+    <!-- Arriba: volver y el título -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="16dp">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="#FFFFFF" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-condensed"
+            android:text="@string/settings"
+            android:textColor="#FFFFFF"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/SettingsSection"
+                android:layout_marginTop="4dp"
+                android:text="@string/settings_section_map" />
+
+            <LinearLayout
+                android:id="@+id/cardMap"
+                style="@style/SettingsCard">
+
+                <LinearLayout
+                    android:id="@+id/rowNorth"
+                    style="@style/SettingsRow">
+
+                    <LinearLayout style="@style/SettingsTexts">
+
+                        <TextView
+                            style="@style/SettingsTitle"
+                            android:text="@string/settings_north" />
+
+                        <TextView
+                            style="@style/SettingsSummary"
+                            android:text="@string/settings_north_summary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchNorth"
+                        style="@style/SettingsSwitch" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/settings_section_car" />
+
+            <LinearLayout
+                android:id="@+id/cardCar"
+                style="@style/SettingsCard">
+
+                <LinearLayout
+                    android:id="@+id/rowBars"
+                    style="@style/SettingsRow">
+
+                    <LinearLayout style="@style/SettingsTexts">
+
+                        <TextView
+                            style="@style/SettingsTitle"
+                            android:text="@string/settings_bars" />
+
+                        <TextView
+                            style="@style/SettingsSummary"
+                            android:text="@string/settings_bars_summary" />
+
+                        <!-- Muestra: así se ven bajo el mapa del coche -->
+                        <com.neonnav.map.HealthBarsView
+                            android:id="@+id/barsPreview"
+                            android:layout_width="match_parent"
+                            android:layout_height="18dp"
+                            android:layout_marginTop="12dp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchBars"
+                        style="@style/SettingsSwitch" />
+                </LinearLayout>
+
+                <View style="@style/SettingsDivider" />
+
+                <LinearLayout
+                    android:id="@+id/rowCar"
+                    style="@style/SettingsRow">
+
+                    <LinearLayout style="@style/SettingsTexts">
+
+                        <TextView
+                            style="@style/SettingsTitle"
+                            android:text="@string/settings_car" />
+
+                        <TextView
+                            style="@style/SettingsSummary"
+                            android:text="@string/settings_car_summary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchCar"
+                        style="@style/SettingsSwitch" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

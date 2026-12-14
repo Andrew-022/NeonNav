@@ -6,21 +6,30 @@ import android.graphics.RectF
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.util.Log
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
+import androidx.core.view.isVisible
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.neonnav.map.HealthBars
+import com.neonnav.map.HealthBarsView
 import com.neonnav.map.MapController
 import com.neonnav.map.RouteOverlays
+import com.neonnav.nav.AppSettings
 import com.neonnav.nav.NavEngine
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Dibuja el mapa en la pantalla del coche. Android Auto nos da una "Surface"; creamos sobre ella
@@ -32,6 +41,10 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
     private var presentation: Presentation? = null
     private var mapView: MapView? = null
     private var controller: MapController? = null
+    private var bars: HealthBarsView? = null
+
+    /** Las barras de vida, blindaje y estamina bajo el mapa: con GTA V, si no se han quitado en Ajustes. */
+    private var barsWanted = false
     private var surfaceWidth = 0
     private var surfaceHeight = 0
     private var surfaceDpi = 160
@@ -77,6 +90,14 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
             launch { NavEngine.places.favoritesFlow.collect { controller?.setSideMissions(it) } }
             // En el coche solo la casa: el coche aparcado no se pinta mientras vas en él.
             launch { NavEngine.places.home.collect { controller?.setSavedSpots(it, null) } }
+            launch { AppSettings.northBadge.on.collect { controller?.setNorthEnabled(it) } }
+            launch {
+                combine(AppSettings.healthBars.on, NavEngine.themeId) { on, theme -> HealthBars.shownWith(theme, on) }
+                    .collect { wanted ->
+                        barsWanted = wanted
+                        applyPadding()
+                    }
+            }
         }
     }
 
@@ -121,13 +142,21 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
                 .attributionEnabled(false)
             val mv = MapView(pres.context, options)
             com.neonnav.map.FrameStats.attach(carContext, mv, "coche")
-            pres.setContentView(mv)
+            // Encima del mapa, las barras de GTA V (solo se ven con ese estilo).
+            val hb = HealthBarsView(pres.context).apply { isVisible = false }
+            val root = FrameLayout(pres.context).apply {
+                addView(mv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                addView(hb, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
+            pres.setContentView(root)
             mv.onCreate(null)
             mv.onStart()
             mv.onResume()
             pres.show()
             presentation = pres
             mapView = mv
+            bars = hb
+            applyPadding()
 
             mv.getMapAsync { map ->
                 if (mapView !== mv) return@getMapAsync
@@ -136,6 +165,7 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
                 c.setMissions(NavEngine.missions.all())
                 c.setSavedSpots(NavEngine.places.home.value, null)
                 c.setSideMissions(NavEngine.places.favoritesFlow.value)
+                c.setNorthEnabled(AppSettings.northBadge.value)
                 c.applyTheme(NavEngine.currentTheme())
                 c.render(NavEngine.state.value)
                 NavEngine.location.value?.let { c.onLocation(it) }
@@ -159,40 +189,63 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
             }
         }
         mapView = null
+        bars = null
         presentation?.let { runCatching { it.dismiss() } }
         presentation = null
         virtualDisplay?.release()
         virtualDisplay = null
     }
 
-    /** La parte del mapa que no tapan las tarjetas de Android Auto. */
+    /**
+     * La parte del mapa que no tapan las tarjetas de Android Auto ni, con GTA V, sus barras; por
+     * dónde van la N y el punto del destino, y dónde van las barras.
+     */
     private fun applyPadding() {
+        val area = visibleArea
+        if (area == null || surfaceWidth == 0 || area.isEmpty) {
+            bars?.isVisible = false
+            return
+        }
+        val layout = carLayout(surfaceWidth, surfaceHeight, area, surfaceDpi, barsWanted)
+        bars?.let { v ->
+            v.band = layout.band?.let { RectF(it.left, it.top, it.right, it.bottom) }
+            v.isVisible = layout.band != null
+        }
         val c = controller ?: return
-        val area = visibleArea ?: return
-        if (surfaceWidth == 0 || area.isEmpty) return
         c.setViewportPadding(
             area.left.coerceAtLeast(0),
             area.top.coerceAtLeast(0),
             (surfaceWidth - area.right).coerceAtLeast(0),
-            (surfaceHeight - area.bottom).coerceAtLeast(0),
+            layout.bottomCover,
         )
-        c.setEdgeAreas(edgeAreas(surfaceWidth, surfaceHeight, area, surfaceDpi))
+        c.setEdgeAreas(layout.frames.map { RectF(it.left, it.top, it.right, it.bottom) })
     }
 
     companion object {
+        /** Cómo queda la pantalla del coche (ver [carLayout]). */
+        data class Layout(val frames: List<RouteOverlays.Frame>, val band: RouteOverlays.Frame?, val bottomCover: Int)
+
         /**
-         * Por dónde va el punto del destino en el coche: el borde de lo que se ve de la pantalla,
-         * salvo donde hay tarjetas de Android Auto (ver RouteOverlays.carEdgeFrames).
+         * Cómo queda la pantalla del coche:
+         * - [Layout.frames]: por dónde van la N y el punto del destino, el borde de lo que se ve de la
+         *   pantalla salvo donde hay tarjetas de Android Auto (ver RouteOverlays.carEdgeFrames);
+         * - [Layout.band]: con [bars], la franja de las barras de GTA V a lo ancho del borde de abajo
+         *   (la N y el punto quedan encima de ella); null sin barras;
+         * - [Layout.bottomCover]: lo que no se ve del mapa por abajo (lo de debajo de la zona visible y las barras).
          */
-        fun edgeAreas(width: Int, height: Int, visible: Rect, dpi: Int): List<RectF> {
+        fun carLayout(width: Int, height: Int, visible: Rect, dpi: Int, bars: Boolean): Layout {
             val px = dpi / 160f
-            return RouteOverlays.carEdgeFrames(
+            val frames = RouteOverlays.carEdgeFrames(
                 width.toFloat(), height.toFloat(),
                 visible.left.toFloat(), visible.top.toFloat(), visible.right.toFloat(), visible.bottom.toFloat(),
                 snap = RouteOverlays.CAR_EDGE_SNAP_DP * px,
                 extra = RouteOverlays.CAR_EDGE_EXTRA_DP * px,
                 tripCard = RouteOverlays.CAR_TRIP_CARD_DP * px,
-            ).map { RectF(it.left, it.top, it.right, it.bottom) }
+            )
+            val below = (height - visible.bottom).coerceAtLeast(0)
+            val band = (if (bars) HealthBars.carBand(frames, HealthBars.BAND_DP * px) else null)
+                ?: return Layout(frames, null, below)
+            return Layout(HealthBars.above(frames, band), band, max(below, (height - band.top).roundToInt()))
         }
 
         private const val TAG = "CarMapRenderer"

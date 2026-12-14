@@ -168,6 +168,7 @@ object NavEngine {
     fun init(context: Context) {
         app = context.applicationContext
         prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        AppSettings.init(app)
         places = PlacesStore(app)
         missions = MissionsStore(app)
         voice = Voice(app)
@@ -251,6 +252,18 @@ object NavEngine {
         if (m) voice.stop()
         prefs.edit().putBoolean("muted", m).apply()
         return m
+    }
+
+    /**
+     * Apuntar o no dónde se queda el coche (Ajustes). Al desactivarlo también se olvida el que
+     * hubiera: deja de apuntarse dónde lo dejas, así que en adelante sería un sitio viejo. Devuelve
+     * si había uno.
+     */
+    fun setParkedCarSaving(on: Boolean): Boolean {
+        AppSettings.parkedCar.set(on)
+        if (on || places.parkedCar.value == null) return false
+        places.setParkedCar(null)
+        return true
     }
 
     // ---------------------------------------------------------------- Ubicación
@@ -350,8 +363,11 @@ object NavEngine {
     fun carDisconnected() {
         carSessions = (carSessions - 1).coerceAtLeast(0)
         if (carSessions > 0) return
-        val now = SystemClock.elapsedRealtimeNanos()
-        places.setParkedCar(parkedAfterTrip(places.parkedCar.value, lastRaw, tripStartNanos, now, System.currentTimeMillis()))
+        // (Si en Ajustes se ha quitado "Guardar dónde aparcas", no se apunta nada.)
+        if (AppSettings.parkedCar.value) {
+            val now = SystemClock.elapsedRealtimeNanos()
+            places.setParkedCar(parkedAfterTrip(places.parkedCar.value, lastRaw, tripStartNanos, now, System.currentTimeMillis()))
+        }
         _inCar.value = false
         releaseLocation("car")
     }

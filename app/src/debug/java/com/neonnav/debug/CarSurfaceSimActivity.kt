@@ -15,12 +15,19 @@ import android.media.ImageReader
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.neonnav.car.CarMapRenderer
+import com.neonnav.map.HealthBars
+import com.neonnav.map.HealthBarsView
 import com.neonnav.map.MapController
+import com.neonnav.nav.AppSettings
 import com.neonnav.nav.NavEngine
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.maplibre.android.maps.MapLibreMapOptions
@@ -44,10 +51,13 @@ class CarSurfaceSimActivity : ComponentActivity() {
     private var presentation: Presentation? = null
     private var mapView: MapView? = null
     private var controller: MapController? = null
+    private var bars: HealthBarsView? = null
+    private var barsWanted = false
     private var latest: Image? = null
     private var edgeAreas: List<RectF> = emptyList()
     private var w = 1190
     private var h = 700
+    private var dpi = 160
     private var screen = 770
     // Zona visible que dio Android Auto en la pantalla dividida (deducida de una captura real:
     // la flecha en x=391 y el punto antiguo pegado a su borde izquierdo, en x=343+17).
@@ -66,7 +76,7 @@ class CarSurfaceSimActivity : ComponentActivity() {
         w = intent.getIntExtra("w", w)
         h = intent.getIntExtra("h", h)
         screen = intent.getIntExtra("screen", screen)
-        val dpi = intent.getIntExtra("dpi", 160)
+        dpi = intent.getIntExtra("dpi", dpi)
         intent.getStringExtra("visible")?.let { rect(it) }?.let { visible = it }
         intent.getStringExtra("cards")?.let { s -> cards = s.split(";").mapNotNull { rect(it) } }
         setContentView(TextView(this).apply { text = "Coche simulado ${w}x$h, zona visible $visible" })
@@ -86,29 +96,55 @@ class CarSurfaceSimActivity : ComponentActivity() {
         val options = MapLibreMapOptions.createFromAttributes(pres.context)
             .textureMode(true).compassEnabled(false).logoEnabled(false).attributionEnabled(false)
         val mv = MapView(pres.context, options)
-        pres.setContentView(mv)
+        val hb = HealthBarsView(pres.context).apply { isVisible = false }
+        val root = FrameLayout(pres.context).apply {
+            addView(mv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(hb, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        pres.setContentView(root)
         mv.onCreate(null)
         mv.onStart()
         mv.onResume()
         pres.show()
         presentation = pres
         mapView = mv
+        bars = hb
+        applyLayout()
         mv.getMapAsync { map ->
             val c = MapController(pres.context, map, mv, isCar = true)
             controller = c
             c.setMissions(NavEngine.missions.all())
+            c.setNorthEnabled(AppSettings.northBadge.value)
             c.applyTheme(NavEngine.currentTheme())
             c.render(NavEngine.state.value)
             NavEngine.location.value?.let { c.onLocation(it) }
-            // Igual que CarMapRenderer.applyPadding.
-            c.setViewportPadding(visible.left, visible.top, w - visible.right, h - visible.bottom)
-            edgeAreas = CarMapRenderer.edgeAreas(w, h, visible, dpi)
-            c.setEdgeAreas(edgeAreas)
+            applyLayout()
         }
         lifecycleScope.launch { NavEngine.state.collect { controller?.render(it) } }
         lifecycleScope.launch { NavEngine.location.filterNotNull().collect { controller?.onLocation(it) } }
         lifecycleScope.launch { NavEngine.themeId.collect { controller?.applyTheme(NavEngine.currentTheme()) } }
+        lifecycleScope.launch { AppSettings.northBadge.on.collect { controller?.setNorthEnabled(it) } }
+        lifecycleScope.launch {
+            combine(AppSettings.healthBars.on, NavEngine.themeId) { on, theme -> HealthBars.shownWith(theme, on) }
+                .collect { wanted ->
+                    barsWanted = wanted
+                    applyLayout()
+                }
+        }
         handler.postDelayed(snapshot, 1500)
+    }
+
+    /** Igual que CarMapRenderer.applyPadding. */
+    private fun applyLayout() {
+        val layout = CarMapRenderer.carLayout(w, h, visible, dpi, barsWanted)
+        bars?.let { v ->
+            v.band = layout.band?.let { RectF(it.left, it.top, it.right, it.bottom) }
+            v.isVisible = layout.band != null
+        }
+        edgeAreas = layout.frames.map { RectF(it.left, it.top, it.right, it.bottom) }
+        val c = controller ?: return
+        c.setViewportPadding(visible.left, visible.top, w - visible.right, layout.bottomCover)
+        c.setEdgeAreas(edgeAreas)
     }
 
     override fun onDestroy() {
