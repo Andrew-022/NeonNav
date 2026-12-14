@@ -24,14 +24,21 @@ Está afinado y probado para **Gran Canaria**:
 - Ruta de prueba: Las Palmas → Faro de Maspalomas por la GC-1.
 - Sus 17 radares fijos, en el mapa y con aviso al acercarte (ver «Radares» en la sección 3).
 
-Incluye cuatro estilos, que cambias con el botón de capas:
+Incluye cuatro estilos y un modo automático, que cambias con el botón de capas (en este orden):
 
 | Estilo           | Aspecto                                                          |
 |------------------|------------------------------------------------------------------|
 | **GTA VI**       | Mapa de día de GTA VI, con colores medidos del juego (por defecto) |
 | **GTA VI Noche** | Mapa de noche de GTA VI: azul marino, edificios lavanda, mar morado |
+| **GTA VI automático** | GTA VI de día y GTA VI Noche de noche: cambia solo al salir y al ponerse el sol |
 | **GTA V**        | Radar de GTA V: manzanas casi negras, calles gris claro y ruta morada (colores medidos del juego) |
 | **Vice '86**     | Neón ochentero: violeta, rosa y cian                             |
+
+**GTA VI automático**:
+- Al elegirlo, el aviso dice cuándo cambia, por ejemplo «pasa a noche a las 18:07».
+- Mira el sol donde estás (sin ubicación, el de Gran Canaria) cada 30 segundos. La salida y la
+  puesta del sol las calcula el móvil, sin internet.
+- Vale igual en el coche: el mapa cambia a la vez en las dos pantallas.
 
 > El estilo está *inspirado* en el juego. Los colores e iconos son originales y no usa logotipos,
 > fuentes ni gráficos de Rockstar.
@@ -339,6 +346,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   | `dest`, `dest_stroke`                | Punto del destino y su aro                  |
 - Para crear un estilo, copia uno de los bloques, cámbiale el `id`, el `name` y los colores, y
   vuelve a compilar.
+- **GTA VI automático** usa los estilos `gta6` (de día) y `gta6_night` (de noche). Si cambias el
+  `id` de alguno de los dos, desaparece del botón de capas (ver `AutoTheme.kt`).
 - Opcional: `"light"` (como en GTA VI) cambia la luz de los edificios 3D. Con `"intensity"` más
   baja, las fachadas salen más claras. Sin ella se usa la luz normal de MapLibre.
 - Opcional: `"route_fade": true` (como en GTA VI y GTA VI Noche) difumina la ruta junto a la

@@ -10,7 +10,8 @@ en el móvil y en la pantalla del coche. Está afinado y probado en Gran Canaria
 |:---:|:---:|:---:|:---:|
 | <img src="docs/capturas/estilo-gta6.jpg" width="180" alt="Estilo GTA VI: suelo gris claro, edificios lavanda en relieve y mar cian"> | <img src="docs/capturas/estilo-gta6-noche.jpg" width="180" alt="Estilo GTA VI Noche: azul marino, edificios lavanda y mar morado"> | <img src="docs/capturas/estilo-gta5.jpg" width="180" alt="Estilo GTA V: manzanas casi negras y calles gris claro"> | <img src="docs/capturas/estilo-vice86.jpg" width="180" alt="Estilo Vice '86: neón violeta, rosa y cian"> |
 
-Cuatro estilos, con iconos propios, que se cambian con el botón de capas.
+Cuatro estilos, con iconos propios, que se cambian con el botón de capas. Con **GTA VI
+automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GTA VI al salir.
 
 ## Qué hace
 
