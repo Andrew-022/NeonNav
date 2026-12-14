@@ -136,7 +136,7 @@ class CarSurfaceSimActivity : ComponentActivity() {
 
     /** Igual que CarMapRenderer.applyPadding. */
     private fun applyLayout() {
-        val layout = CarMapRenderer.carLayout(w, h, visible, dpi, barsWanted)
+        val layout = CarMapRenderer.carLayout(w, h, visible, dpi, barsWanted, screen.toFloat())
         bars?.let { v ->
             v.band = layout.band?.let { RectF(it.left, it.top, it.right, it.bottom) }
             v.isVisible = layout.band != null

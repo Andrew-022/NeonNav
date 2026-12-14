@@ -45,6 +45,9 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
 
     /** Las barras de vida, blindaje y estamina bajo el mapa: con GTA V, si no se han quitado en Ajustes. */
     private var barsWanted = false
+
+    // Hasta dónde se ve el mapa por la derecha (HealthBars.mapRight; 0 = aún no se sabe).
+    private var mapRight = 0f
     private var surfaceWidth = 0
     private var surfaceHeight = 0
     private var surfaceDpi = 160
@@ -190,6 +193,7 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
         }
         mapView = null
         bars = null
+        mapRight = 0f
         presentation?.let { runCatching { it.dismiss() } }
         presentation = null
         virtualDisplay?.release()
@@ -206,7 +210,12 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
             bars?.isVisible = false
             return
         }
-        val layout = carLayout(surfaceWidth, surfaceHeight, area, surfaceDpi, barsWanted)
+        val px = surfaceDpi / 160f
+        mapRight = HealthBars.mapRight(
+            mapRight, surfaceWidth.toFloat(), area.right.toFloat(),
+            buttons = HealthBars.CAR_BUTTONS_DP * px, extra = RouteOverlays.CAR_EDGE_EXTRA_DP * px,
+        )
+        val layout = carLayout(surfaceWidth, surfaceHeight, area, surfaceDpi, barsWanted, mapRight)
         bars?.let { v ->
             v.band = layout.band?.let { RectF(it.left, it.top, it.right, it.bottom) }
             v.isVisible = layout.band != null
@@ -229,11 +238,12 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
          * Cómo queda la pantalla del coche:
          * - [Layout.frames]: por dónde van la N y el punto del destino, el borde de lo que se ve de la
          *   pantalla salvo donde hay tarjetas de Android Auto (ver RouteOverlays.carEdgeFrames);
-         * - [Layout.band]: con [bars], la franja de las barras de GTA V a lo ancho del borde de abajo
-         *   (la N y el punto quedan encima de ella); null sin barras;
+         * - [Layout.band]: con [bars], la franja de las barras de GTA V por todo el borde de abajo, hasta
+         *   [mapRight] (HealthBars.mapRight), bajo las tarjetas y los botones de Android Auto (la N y el
+         *   punto quedan encima); null sin barras;
          * - [Layout.bottomCover]: lo que no se ve del mapa por abajo (lo de debajo de la zona visible y las barras).
          */
-        fun carLayout(width: Int, height: Int, visible: Rect, dpi: Int, bars: Boolean): Layout {
+        fun carLayout(width: Int, height: Int, visible: Rect, dpi: Int, bars: Boolean, mapRight: Float = width.toFloat()): Layout {
             val px = dpi / 160f
             val frames = RouteOverlays.carEdgeFrames(
                 width.toFloat(), height.toFloat(),
@@ -243,7 +253,7 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
                 tripCard = RouteOverlays.CAR_TRIP_CARD_DP * px,
             )
             val below = (height - visible.bottom).coerceAtLeast(0)
-            val band = (if (bars) HealthBars.carBand(frames, HealthBars.BAND_DP * px) else null)
+            val band = (if (bars) HealthBars.carBand(frames, HealthBars.BAND_DP * px, mapRight) else null)
                 ?: return Layout(frames, null, below)
             return Layout(HealthBars.above(frames, band), band, max(below, (height - band.top).roundToInt()))
         }

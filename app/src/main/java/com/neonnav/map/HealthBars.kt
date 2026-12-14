@@ -1,5 +1,8 @@
 package com.neonnav.map
 
+import kotlin.math.max
+import kotlin.math.min
+
 /**
  * Las barras de vida, blindaje y estamina del radar de GTA V (verde, azul y amarilla), bajo el mapa
  * del coche con ese estilo. Las medidas y los colores salen de una captura del juego: una franja
@@ -49,16 +52,37 @@ object HealthBars {
     }
 
     /**
-     * La franja en el coche: de [height] de alto, a lo ancho del borde de abajo de lo que se ve del
-     * mapa ([frames], las zonas de RouteOverlays.carEdgeFrames). Con las tarjetas de Android Auto a
-     * la izquierda empieza a la derecha de la del viaje, que llega abajo. null si no hay sitio.
+     * La franja en el coche: de [height] de alto, por todo el borde de abajo de lo que se ve del mapa,
+     * desde la izquierda de la pantalla hasta [right] (ver [mapRight]), y encima de lo que tape abajo
+     * Android Auto ([frames], las zonas de RouteOverlays.carEdgeFrames). Sus tarjetas y botones dejan
+     * libre un margen abajo, así que pasa por debajo de ellos. null si no hay sitio.
      */
-    fun carBand(frames: List<RouteOverlays.Frame>, height: Float): RouteOverlays.Frame? {
+    fun carBand(frames: List<RouteOverlays.Frame>, height: Float, right: Float): RouteOverlays.Frame? {
         if (frames.isEmpty() || height <= 0f) return null
         val bottom = frames.maxOf { it.bottom }
-        val low = frames.filter { bottom - it.bottom < 1f }
-        val band = RouteOverlays.Frame(low.minOf { it.left }, bottom - height, low.maxOf { it.right }, bottom)
-        return band.takeIf { it.right > it.left && it.top > low.minOf { f -> f.top } }
+        val band = RouteOverlays.Frame(0f, bottom - height, right, bottom)
+        return band.takeIf { it.right > it.left && it.top > frames.minOf { f -> f.top } }
+    }
+
+    /**
+     * Lo que pueden quitar por la derecha a la zona visible los botones del mapa de Android Auto (los
+     * de centrar y el zoom, que salen unos segundos al tocar el mapa), con su margen: 84 dp y 16 de
+     * margen en la pantalla de coche del PC. Con la pantalla dividida, la tarjeta de al lado es más ancha.
+     */
+    const val CAR_BUTTONS_DP = 120f
+
+    /**
+     * Hasta dónde se ve el mapa del coche por la derecha. A pantalla completa la zona visible llega
+     * casi al borde, o hasta los botones del mapa ([buttons] o menos), y se ve hasta el borde ([width]).
+     * Con la pantalla dividida (la música u otras tarjetas a la derecha), Android Auto no lo dice: la
+     * zona visible acaba un margen ([extra]) antes, o en los botones mientras se ven. Así que se queda
+     * con lo más a la derecha que se ha visto desde que se dividió la pantalla ([previous]; 0 = nada
+     * aún), y las barras no encogen a cada toque ni se meten bajo la tarjeta de al lado.
+     */
+    fun mapRight(previous: Float, width: Float, visibleRight: Float, buttons: Float, extra: Float): Float {
+        if (visibleRight >= width - buttons) return width
+        val seen = min(width, visibleRight + extra)
+        return if (previous <= 0f || previous >= width) seen else max(previous, seen)
     }
 
     /** Las zonas sin lo que tapa [band], para que la N y el punto del destino queden encima de ella. */

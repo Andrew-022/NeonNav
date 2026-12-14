@@ -119,9 +119,10 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - **N de norte**: la N del borde del mapa, en el móvil y en el coche.
 - **Barras de vida, blindaje y estamina**: con el estilo GTA V, debajo del mapa del coche, una
   franja oscura con la barra verde (la mitad del ancho), la azul y la amarilla, como en el radar del
-  juego. Son de adorno (siempre llenas) y las dibuja NeonNav: no son imágenes del juego. Van a lo
-  ancho de lo que se ve del mapa (con las tarjetas de Android Auto a la izquierda, a su derecha), y
-  la N y el punto del destino quedan encima. Con los otros estilos no salen.
+  juego. Son de adorno (siempre llenas) y las dibuja NeonNav: no son imágenes del juego. Van por
+  todo el borde de abajo del mapa, por debajo de las tarjetas y los botones de Android Auto, también
+  con la pantalla dividida (hasta la tarjeta de la música), y la N y el punto del destino quedan
+  encima. Con los otros estilos no salen.
 - **Guardar dónde aparcas el coche**: si lo desactivas, al desconectar Android Auto no se apunta
   nada y se olvida el sitio que hubiera guardado (ver «Tu casa y tu coche aparcado»).
 
