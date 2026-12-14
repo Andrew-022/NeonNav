@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
+import androidx.core.graphics.ColorUtils
 import com.neonnav.geo.Geo
 import com.neonnav.model.Bounds
 import com.neonnav.model.Destination
@@ -39,12 +40,10 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 /**
  * Pinta el estado de la navegación sobre un mapa MapLibre: estilo, ruta, destino, flecha del
@@ -108,13 +107,18 @@ class MapController(
     private var edgeVisible = false
     private var edgeAreas: List<RectF>? = null
 
-    // El tramo cercano y el punto del borde se recalculan como mucho una vez por fotograma.
+    // La N del norte, siempre en el mismo borde que el punto del destino, hacia donde queda el norte.
+    private val northBadge = NorthBadgeView(context)
+    private var northVisible = false
+
+    // El tramo cercano, el punto del borde y la N se recalculan como mucho una vez por fotograma.
     private var overlaysPending = false
     private val overlaysCallback = Choreographer.FrameCallback {
         overlaysPending = false
         if (!destroyed) {
             updateRouteNear()
             updateDestEdge()
+            updateNorthEdge()
         }
     }
 
@@ -151,6 +155,9 @@ class MapController(
                 onUserMoved?.invoke()
             }
         }
+        // La N, antes que el punto del destino: si coinciden (destino al norte), el punto queda encima.
+        northBadge.visibility = View.INVISIBLE
+        (view as? ViewGroup)?.addView(northBadge, FrameLayout.LayoutParams(northBadge.sizePx, northBadge.sizePx))
         edgeDot.visibility = View.INVISIBLE
         (view as? ViewGroup)?.addView(edgeDot, FrameLayout.LayoutParams(edgeDot.sizePx, edgeDot.sizePx))
         if (!isCar) {
@@ -172,6 +179,7 @@ class MapController(
         overlaysPending = false
         edgeDot.setOnClickListener(null)
         (view as? ViewGroup)?.removeView(edgeDot)
+        (view as? ViewGroup)?.removeView(northBadge)
         style = null
         onFollowChanged = null
         onUserMoved = null
@@ -189,6 +197,8 @@ class MapController(
         this.theme = theme
         style = null
         edgeDot.setColors(theme.color("dest"), theme.colorOrNull("dest_stroke") ?: android.graphics.Color.TRANSPARENT)
+        // La N, del color de las tarjetas y los botones redondos de cada estilo.
+        northBadge.setColors(ColorUtils.setAlphaComponent(theme.color("card"), 0xEB), android.graphics.Color.WHITE, android.graphics.Color.WHITE)
         map.setStyle(Style.Builder().fromJson(MapThemes.styleJson(context, theme))) { loaded ->
             if (destroyed || themeId != theme.id) return@setStyle
             loaded.addImage("player-arrow", MapIcons.playerArrow(context, theme))
@@ -957,43 +967,81 @@ class MapController(
             else -> null
         } ?: return null
         val frames = edgeFrames()
-        val inset = RouteOverlays.EDGE_INSET_DP * view.resources.displayMetrics.density
-        if (frames.none { it.right - it.left >= 4 * inset && it.bottom - it.top >= 4 * inset }) return null
-        val projection = map.projection
-        fun screen(p: LatLon): RouteOverlays.ScreenPoint {
-            val q = projection.toScreenLocation(LatLng(p.lat, p.lon))
-            return RouteOverlays.ScreenPoint(q.x, q.y)
-        }
+        val inset = edgeInset()
+        if (!roomOnEdge(frames, inset)) return null
+        val (from, origin) = edgeOrigin(frames) ?: return null
+        if (Geo.distance(from, dest.latLon) < 1.0) return null
+        val probe = edgeProbe(from, origin, Geo.bearing(from, dest.latLon)) { RouteOverlays.towards(from, dest.latLon, it) }
+        return RouteOverlays.destinationSpot(frames, inset, origin, probe, toScreen(dest.latLon))
+    }
 
-        // La recta sale de la flecha si se ve; si no (mapa movido con el dedo), del centro de la cámara.
-        var from: LatLon? = null
-        var origin: RouteOverlays.ScreenPoint? = null
+    /** Coloca (o esconde, si aún no hay mapa) la N del norte en el borde del mapa. */
+    private fun updateNorthEdge() {
+        val spot = if (liveStyle() != null) northSpot() else null
+        if (spot == null) {
+            if (northVisible) northBadge.visibility = View.INVISIBLE
+            northVisible = false
+            return
+        }
+        northBadge.moveCenterTo(spot.x, spot.y)
+        if (!northVisible) northBadge.visibility = View.VISIBLE
+        northVisible = true
+    }
+
+    /** Dónde va la N: en el borde de la zona libre, en la recta que sale de la flecha hacia el norte. */
+    private fun northSpot(): RouteOverlays.ScreenPoint? {
+        val frames = edgeFrames()
+        val inset = edgeInset()
+        if (!roomOnEdge(frames, inset)) return null
+        val (from, origin) = edgeOrigin(frames) ?: return null
+        val probe = edgeProbe(from, origin, 0.0) { RouteOverlays.northOf(from, it) }
+        return RouteOverlays.northSpot(frames, inset, origin, probe)
+    }
+
+    /** Hueco entre el borde de la zona libre y el centro del punto del destino o de la N. */
+    private fun edgeInset() = RouteOverlays.EDGE_INSET_DP * view.resources.displayMetrics.density
+
+    /** Hay alguna zona en la que cabe el punto (o la N) por su borde. */
+    private fun roomOnEdge(frames: List<RouteOverlays.Frame>, inset: Float) =
+        frames.any { it.right - it.left >= 4 * inset && it.bottom - it.top >= 4 * inset }
+
+    private fun toScreen(p: LatLon): RouteOverlays.ScreenPoint {
+        val q = map.projection.toScreenLocation(LatLng(p.lat, p.lon))
+        return RouteOverlays.ScreenPoint(q.x, q.y)
+    }
+
+    /**
+     * De dónde salen las rectas hacia el destino y hacia el norte: la flecha si se ve; si no (mapa
+     * movido con el dedo), el centro de la cámara. El sitio y su punto en pantalla.
+     */
+    private fun edgeOrigin(frames: List<RouteOverlays.Frame>): Pair<LatLon, RouteOverlays.ScreenPoint>? {
         if (!shownLat.isNaN()) {
             val player = LatLon(shownLat, shownLon)
-            val p = screen(player)
-            if (p.x.isFinite() && p.y.isFinite() && frames.any { it.contains(p) }) {
-                from = player
-                origin = p
-            }
+            val p = toScreen(player)
+            if (p.x.isFinite() && p.y.isFinite() && frames.any { it.contains(p) }) return player to p
         }
-        if (from == null || origin == null) {
-            val target = map.cameraPosition.target ?: return null
-            from = LatLon(target.latitude, target.longitude)
-            origin = screen(from)
-        }
-        if (Geo.distance(from, dest.latLon) < 1.0) return null
+        val target = map.cameraPosition.target ?: return null
+        val from = LatLon(target.latitude, target.longitude)
+        return from to toScreen(from)
+    }
 
-        // Unos metros por la recta hacia el destino: ese punto siempre está delante de la cámara, así
-        // que da bien la dirección aunque el destino quede detrás o casi en el horizonte.
-        val metersPerPx = projection.getMetersPerPixelAtLatitude(from.lat)
+    /**
+     * Un punto en pantalla unos metros por la recta que sale de [from] ([origin] en pantalla):
+     * [ahead] da el sitio a tantos metros. Ese punto siempre está delante de la cámara, así que da
+     * bien la dirección aunque lo que se busca quede detrás o casi en el horizonte. Si no sirve (el
+     * mapa muy alejado), la da el rumbo [bearing] respecto al giro de la cámara.
+     */
+    private fun edgeProbe(
+        from: LatLon,
+        origin: RouteOverlays.ScreenPoint,
+        bearing: Double,
+        ahead: (Double) -> LatLon,
+    ): RouteOverlays.ScreenPoint {
+        val metersPerPx = map.projection.getMetersPerPixelAtLatitude(from.lat)
         val probeMeters = (metersPerPx * RouteOverlays.EDGE_PROBE_DP * view.resources.displayMetrics.density).coerceIn(1.0, 5000.0)
-        var probe = screen(RouteOverlays.towards(from, dest.latLon, probeMeters))
-        if (!probe.x.isFinite() || !probe.y.isFinite() || hypot(probe.x - origin.x, probe.y - origin.y) < 0.5f) {
-            // Sin perspectiva útil (muy lejos): rumbo al destino respecto al giro de la cámara.
-            val rel = Math.toRadians(Geo.bearing(from, dest.latLon) - map.cameraPosition.bearing)
-            probe = RouteOverlays.ScreenPoint(origin.x + 40f * sin(rel).toFloat(), origin.y - 40f * cos(rel).toFloat())
-        }
-        return RouteOverlays.destinationSpot(frames, inset, origin, probe, screen(dest.latLon))
+        val probe = toScreen(ahead(probeMeters))
+        if (probe.x.isFinite() && probe.y.isFinite() && hypot(probe.x - origin.x, probe.y - origin.y) >= 0.5f) return probe
+        return RouteOverlays.towardsBearing(origin, bearing, map.cameraPosition.bearing)
     }
 
     /** Zonas por cuyo borde se mueve el punto: las que se hayan dado o la que no tapan los paneles. */

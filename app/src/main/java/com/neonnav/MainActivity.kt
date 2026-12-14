@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -60,6 +61,7 @@ import com.neonnav.geo.Geo
 import com.neonnav.map.MapController
 import com.neonnav.map.MapTheme
 import com.neonnav.map.PlaceIcons
+import com.neonnav.map.RouteOverlays
 import com.neonnav.missions.MissionsUi
 import com.neonnav.model.Bounds
 import com.neonnav.model.Destination
@@ -1950,6 +1952,34 @@ class MainActivity : AppCompatActivity() {
             val room = max(0, side.top - top - dp(8))
             side.translationY = -overlap.coerceIn(0, room).toFloat()
         }
+        controller.setEdgeAreas(phoneEdgeAreas(top, bottom))
+    }
+
+    /**
+     * Zonas por cuyo borde van la bola del destino y la N: lo que no tapan los paneles ([top] y
+     * [bottom], lo que tapan arriba y abajo), sin meterse detrás de los botones de la derecha, de
+     * la pestaña de misiones, del aviso del radar ni de «Buscar en esta zona».
+     */
+    private fun phoneEdgeAreas(top: Int, bottom: Int): List<RectF>? {
+        val overlay = b.overlay
+        if (overlay.width == 0 || overlay.height == 0) return null
+        var edgeTop = top
+        if (b.topArea.isVisible) {
+            if (b.radarBanner.isVisible) edgeTop = max(edgeTop, b.topArea.top + b.radarBanner.bottom)
+            if (b.btnSearchArea.isVisible) edgeTop = max(edgeTop, b.topArea.top + b.btnSearchArea.bottom)
+        }
+        val free = RouteOverlays.Frame(
+            overlay.paddingLeft.toFloat(),
+            (edgeTop + dp(8)).toFloat(),
+            (overlay.width - overlay.paddingRight).toFloat(),
+            (overlay.height - bottom - dp(8)).toFloat(),
+        )
+        if (free.right - free.left < dp(120) || free.bottom - free.top < dp(120)) return null
+        fun cover(v: View) =
+            if (v.isVisible && v.width > 0 && v.height > 0) RouteOverlays.Frame(v.x, v.y, v.x + v.width, v.y + v.height) else null
+        val inset = RouteOverlays.EDGE_INSET_DP * resources.displayMetrics.density
+        return RouteOverlays.phoneEdgeFrames(free, cover(b.missionTab), cover(b.sideButtons), gap = inset, inset = inset)
+            .map { RectF(it.left, it.top, it.right, it.bottom) }
     }
 
     /** Lo que tapan arriba el banner, el buscador y los botones de tipos de sitio. */

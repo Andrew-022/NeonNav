@@ -4,11 +4,13 @@ import com.neonnav.geo.Geo
 import com.neonnav.model.LatLon
 import kotlin.math.PI
 import kotlin.math.atan
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.tan
 
 /**
@@ -34,6 +36,13 @@ object RouteOverlays {
 
     /** Distancia en pantalla a la que se mira la línea recta hacia el destino para sacar su dirección. */
     const val EDGE_PROBE_DP = 40f
+
+    /** La N del norte en el borde: radio (con su aro), grosor del aro y alto de la letra. */
+    const val NORTH_RADIUS_DP = 12f
+    const val NORTH_RING_DP = 2f
+    const val NORTH_TEXT_DP = 14f
+
+    private const val METERS_PER_DEG_LAT = 111_320.0
 
     /** Paradas del degradado del tramo cercano, en fracción de su largo (para ["line-progress"]). */
     data class FadeStops(val clear: Double, val solid: Double)
@@ -130,6 +139,52 @@ object RouteOverlays {
     }
 
     private fun mercatorY(lat: Double) = ln(tan(PI / 4 + Math.toRadians(lat) / 2))
+
+    /** Un punto a [meters] al norte de [from], por su meridiano (que en el mapa es una recta). */
+    fun northOf(from: LatLon, meters: Double): LatLon =
+        LatLon(min(from.lat + meters / METERS_PER_DEG_LAT, 89.9), from.lon)
+
+    /**
+     * Un punto a [length] píxeles de [origin] hacia el rumbo [bearing] (grados, 0 = norte), con el
+     * mapa girado [cameraBearing] grados. Da la dirección cuando proyectar unos metros no sirve
+     * (con el mapa muy alejado).
+     */
+    fun towardsBearing(origin: ScreenPoint, bearing: Double, cameraBearing: Double, length: Float = 40f): ScreenPoint {
+        val rel = Math.toRadians(bearing - cameraBearing)
+        return ScreenPoint(origin.x + length * sin(rel).toFloat(), origin.y - length * cos(rel).toFloat())
+    }
+
+    /**
+     * Dónde va la N del norte: en el borde de [frames] (menos [inset]), en la recta que sale de
+     * [origin] (la flecha) hacia el norte y pasa por [probe]. Como el punto del destino, pero no se
+     * esconde nunca: siempre está en el borde.
+     */
+    fun northSpot(frames: List<Frame>, inset: Float, origin: ScreenPoint, probe: ScreenPoint): ScreenPoint? =
+        destinationSpot(frames, inset, origin, probe, dest = null)
+
+    /**
+     * Zonas del móvil por cuyo borde van el punto del destino y la N (su unión): [free], lo que no
+     * tapan los paneles, salvo los tramos del borde izquierdo y del derecho que tapan [left] y
+     * [right] (la pestaña de misiones y los botones de la derecha; null si no se ven), con [gap] de
+     * margen. Allí, el punto se corre por el borde hasta donde no tapa nada. [inset] es el hueco al
+     * borde de [destinationSpot].
+     */
+    fun phoneEdgeFrames(free: Frame, left: Frame?, right: Frame?, gap: Float, inset: Float): List<Frame> {
+        // Todo menos las líneas de los lados: lo que se ve, y los bordes de arriba y de abajo.
+        val frames = mutableListOf(Frame(free.left + 1f, free.top, free.right - 1f, free.bottom))
+        // Los lados, por tramos (lo de encima y lo de debajo de lo que los tapa), en tiras estrechas
+        // que solo tocan su borde. Cada tira sobresale [inset] porque destinationSpot se lo quita.
+        val strip = 2 * inset + 1f
+        fun side(x0: Float, x1: Float, block: Frame?) {
+            val top = free.top + inset
+            val bottom = free.bottom - inset
+            val spans = if (block == null) listOf(top to bottom) else listOf(top to block.top - gap, block.bottom + gap to bottom)
+            for ((y0, y1) in spans) if (y1 >= y0) frames += Frame(x0, y0 - inset, x1, y1 + inset)
+        }
+        side(free.left, free.left + strip, left)
+        side(free.right - strip, free.right, right)
+        return frames
+    }
 
     /**
      * Dónde va el punto del destino, como el minimapa de GTA: en el borde de [frame] (menos
