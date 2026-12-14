@@ -5,7 +5,10 @@ cuyo mapa imita el de GTA VI: suelo gris claro, edificios azul lavanda en reliev
 amarillo pálido, mar cian, montañas sombreadas y la flecha del jugador. La ruta es rosa, como al
 marcar una misión, y se difumina justo antes de la flecha. Si el destino queda fuera de la
 pantalla, un punto rosa en el borde del mapa indica hacia dónde está (en el móvil puedes tocarlo
-para ver lo que queda de ruta). Funciona en el móvil y en la pantalla del coche con Android Auto.
+para ver lo que queda de ruta). Igual, una **N** en el borde marca siempre hacia dónde queda el
+norte, y gira alrededor del mapa al girar tú. En el móvil, el punto y la N no se meten detrás de
+los botones ni de la pestaña de misiones: se corren por el borde hasta donde no tapan. Funciona en
+el móvil y en la pantalla del coche con Android Auto.
 
 Como en Google Maps, puedes buscar sitios por tipo (comida, gasolineras, farmacias…) o por nombre
 («sakura», «spar»…) en lo que ves en pantalla: salen todos los de esa zona en el mapa y, abajo, en
