@@ -15,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -159,9 +160,12 @@ class MissionsTest {
 
     @Test
     fun bundledSeed_isValid() {
-        // Solo el texto: las imágenes que trae la app no se usan en las pruebas.
-        val json = app.assets.open(MissionsStore.SEED_ASSET).bufferedReader().use { it.readText() }
-        val count = JSONArray(json).length()
+        // Solo el texto: las imágenes que trae la app no se usan en las pruebas. El archivo es
+        // personal y no está en GitHub: en una copia descargada de allí no hay nada que comprobar, y
+        // la app empieza sin misiones (applyBundledSeed devuelve 0).
+        val json = runCatching { app.assets.open(MissionsStore.SEED_ASSET).bufferedReader().use { it.readText() } }.getOrNull()
+        assumeTrue("Sin ${MissionsStore.SEED_ASSET} (copia de GitHub)", json != null)
+        val count = JSONArray(json!!).length()
         assertTrue(count >= 1)
         val store = MissionsStore(app)
         assertEquals(count, store.applySeed(json, noImages))
