@@ -12,5 +12,10 @@
             android:exported="true"
             android:label="Fichas de Google"
             android:theme="@style/Theme.NeonNav" />
+        <!-- Posiciones simuladas desde el PC para hacer capturas (SimLocationReceiver). Solo adb (DUMP). -->
+        <receiver
+            android:name=".debug.SimLocationReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

@@ -493,6 +493,22 @@ el paso 3.
 Aquí NeonNav sí sale en el menú de apps, aunque en el coche no (ver sección 2). Por eso esta
 pantalla sirve para recuperarla en el coche: tócala una vez y cierra la ventana.
 
+**Posición simulada (solo la versión de pruebas).** Para probar la navegación o hacer capturas
+sin salir de casa, el PC le dice a NeonNav dónde está. Mientras tanto NeonNav no escucha el GPS
+del móvil:
+
+```powershell
+$adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+& $adb shell am broadcast -n com.neonnav/.debug.SimLocationReceiver --ed lat 28.1306 --ed lon -15.4299 --ef speed 15 --ef bearing 180
+& $adb shell am broadcast -n com.neonnav/.debug.SimLocationReceiver --ez stop true
+```
+
+La primera pone NeonNav en la Avenida Marítima de Las Palmas, a 15 m/s (54 km/h) hacia el sur;
+la velocidad y el rumbo se pueden quitar. Para «conducir», mándala cada segundo con la posición
+siguiente. La segunda vuelve al GPS de verdad, igual que cerrar NeonNav del todo. Solo la acepta
+adb: las demás apps del móvil no pueden mandarla. La captura del radar y las del coche del README
+se hicieron así, con NeonNav abierta.
+
 ## 9. Ideas para más adelante
 
 - **Tráfico en tiempo real**: se puede cambiar el cálculo de rutas a Mapbox. Tiene un nivel
