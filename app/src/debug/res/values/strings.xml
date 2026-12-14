@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- La versión de pruebas es otra app, para que conviva con la de Google Play. -->
+    <string name="app_name">NeonNav dev</string>
+</resources>

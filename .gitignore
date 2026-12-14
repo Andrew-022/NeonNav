@@ -16,5 +16,6 @@ captures/
 *.keystore
 .claude/settings.local.json
 
-# Misiones que trae la app: son personales y se quedan en local
+# Misiones que trae la versión de pruebas: son personales y se quedan en local (no van a Google Play)
 app/src/main/assets/missions/
+app/src/debug/assets/missions/

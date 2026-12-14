@@ -13,11 +13,14 @@ import org.maplibre.android.MapLibre
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Los datos de otra instalación pasados por cable, si los hay: antes de abrir nada de lo guardado.
+        DataImport.run(this)
         // La app siempre va en oscuro; así las fichas de Google (que siguen el modo del sistema) también.
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         MapLibre.getInstance(this)
         NavEngine.init(this)
-        // Las misiones que trae la app (seed.json, si lo hay): solo la primera vez, o sus fotos si llegan después.
+        // Las misiones que trae la versión de pruebas (seed.json, si lo hay; la de Google Play no lo lleva):
+        // solo la primera vez, o sus fotos si llegan después.
         NavEngine.missions.applyBundledSeed()
         // Fichas de Google: solo si al compilar se puso una clave.
         GooglePlaces.init(this)
