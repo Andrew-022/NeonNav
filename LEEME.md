@@ -240,7 +240,9 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   - la voz dice, por ejemplo, «Radar a 500 metros, límite 100»;
   - arriba sale una tarjeta con la señal, la distancia y la carretera, que se quita al pasarlo
     (la distancia sale en rojo si vas por encima del límite);
-  - en el coche sale un aviso unos segundos.
+  - en el coche sale una tarjeta igual, con los metros bajando, que también se quita al pasarlo
+    (si la cierras, ese radar ya no la vuelve a sacar; al acabar el tramo sale «Fin del tramo»
+    unos segundos).
 - Avisa aunque no lleves ruta, mientras el mapa esté en pantalla o NeonNav abierto en el coche.
   Con una ruta en marcha avisa también con el móvil bloqueado (solo con la voz).
   No avisa a menos de 15 km/h, ni por la otra calzada o una calle paralela.

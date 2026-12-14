@@ -52,14 +52,16 @@ móvil de verdad con la posición simulada. La misión de Ana es de ejemplo.
 
 ### En el coche (Android Auto)
 
-| El mapa | La ruta, antes de salir | Navegando, con aviso de radar |
-|:---:|:---:|:---:|
-| <img src="docs/capturas/coche-mapa.jpg" width="240" alt="Mapa del coche en relieve por Triana, con los iconos de tiendas y bares, el botón Buscar y la N del norte"> | <img src="docs/capturas/coche-ruta.jpg" width="240" alt="Ruta en rosa por la Avenida Marítima hasta el Teatro Pérez Galdós, con los radares y el botón Iniciar"> | <img src="docs/capturas/coche-radar.jpg" width="240" alt="Guiado en el coche con el aviso del radar de 80 a la izquierda y la siguiente maniobra a la derecha"> |
+| El mapa | La ruta, antes de salir |
+|:---:|:---:|
+| <img src="docs/capturas/coche-mapa.jpg" width="360" alt="Android Auto con NeonNav a pantalla completa: el mapa en relieve por Triana, con los iconos de tiendas y bares, el botón Buscar y la barra de apps a la izquierda"> | <img src="docs/capturas/coche-ruta.jpg" width="360" alt="Android Auto con la ruta en rosa por la Avenida Marítima hasta el Teatro Pérez Galdós, con los radares y el botón Iniciar"> |
+| **Navegando** | **Con aviso de radar** |
+| <img src="docs/capturas/coche-guiado.jpg" width="360" alt="Guiado en Android Auto: la siguiente maniobra arriba, la ruta rosa por la Avenida Marítima y la llegada abajo"> | <img src="docs/capturas/coche-radar.jpg" width="360" alt="Guiado en Android Auto con la tarjeta del radar de 80 a 250 metros y la siguiente maniobra a su lado"> |
 
 Capturas de la pantalla de coche de Google en el PC (Desktop Head Unit), con un móvil de verdad
 conectado y la posición simulada (ver la
-[sección 8 del LEEME](LEEME.md#8-probar-android-auto-en-el-pc-opcional)). Solo sale la parte de
-NeonNav, no el resto de la pantalla de Android Auto.
+[sección 8 del LEEME](LEEME.md#8-probar-android-auto-en-el-pc-opcional)). La tarjeta del radar
+va bajando los metros hasta pasarlo, como en el móvil.
 
 ## Compilar
 
