@@ -5,10 +5,11 @@ cuyo mapa imita el de GTA VI: suelo gris claro, edificios azul lavanda en reliev
 amarillo pálido, mar cian, montañas sombreadas y la flecha del jugador. La ruta es rosa, como al
 marcar una misión, y se difumina justo antes de la flecha. Si el destino queda fuera de la
 pantalla, un punto rosa en el borde del mapa indica hacia dónde está (en el móvil puedes tocarlo
-para ver lo que queda de ruta). Igual, una **N** en el borde marca siempre hacia dónde queda el
-norte, y gira alrededor del mapa al girar tú. En el móvil, el punto y la N no se meten detrás de
-los botones ni de la pestaña de misiones: se corren por el borde hasta donde no tapan. Funciona en
-el móvil y en la pantalla del coche con Android Auto.
+para ver lo que queda de ruta). Igual, una **N** en el borde marca hacia dónde queda el norte (se
+puede quitar en **Ajustes**) y gira alrededor del mapa al girar tú. En el móvil, el punto y la N no
+se meten detrás de los botones ni de la pestaña de misiones: se corren por el borde hasta donde no
+tapan. Funciona en el móvil y en la pantalla del coche con Android Auto; en el coche, con el estilo
+GTA V, debajo del mapa salen las barras de vida, blindaje y estamina, como en el radar del juego.
 
 Como en Google Maps, puedes buscar sitios por tipo (comida, gasolineras, farmacias…) o por nombre
 («sakura», «spar»…) en lo que ves en pantalla: salen todos los de esa zona en el mapa y, abajo, en
@@ -34,7 +35,7 @@ Incluye cuatro estilos y un modo automático, que cambias con el botón de capas
 | **GTA VI**       | Mapa de día de GTA VI, con colores medidos del juego (por defecto) |
 | **GTA VI Noche** | Mapa de noche de GTA VI: azul marino, edificios lavanda, mar morado |
 | **GTA VI automático** | GTA VI de día y GTA VI Noche de noche: cambia solo al salir y al ponerse el sol |
-| **GTA V**        | Radar de GTA V: manzanas casi negras, calles gris claro y ruta morada (colores medidos del juego) |
+| **GTA V**        | Radar de GTA V: manzanas casi negras, calles gris claro y ruta morada (colores medidos del juego). En el coche, debajo, las barras verde, azul y amarilla |
 | **Vice '86**     | Neón ochentero: violeta, rosa y cian                             |
 
 **GTA VI automático**:
@@ -108,9 +109,21 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   salen en el mapa con una estrella y en el panel **Misiones** como **misiones secundarias** (ver
   «Misiones secundarias»).
   Favoritos y recientes salen también al tocar el buscador.
-- Botones laterales: **capas** (cambia el estilo), **altavoz** (silencia la voz) y **diana**
-  (vuelve a centrar el mapa en ti).
+- Botones laterales: **engranaje** (abre **Ajustes**), **capas** (cambia el estilo), **altavoz**
+  (silencia la voz) y **diana** (vuelve a centrar el mapa en ti).
 - Puedes abrir en NeonNav ubicaciones compartidas desde otras apps (enlaces `geo:`).
+
+**Ajustes** (el engranaje de los botones laterales)
+- Todo viene activado. Cada cambio vale al momento, también en la pantalla del coche, y se guarda
+  para la próxima vez.
+- **N de norte**: la N del borde del mapa, en el móvil y en el coche.
+- **Barras de vida, blindaje y estamina**: con el estilo GTA V, debajo del mapa del coche, una
+  franja oscura con la barra verde (la mitad del ancho), la azul y la amarilla, como en el radar del
+  juego. Son de adorno (siempre llenas) y las dibuja NeonNav: no son imágenes del juego. Van a lo
+  ancho de lo que se ve del mapa (con las tarjetas de Android Auto a la izquierda, a su derecha), y
+  la N y el punto del destino quedan encima. Con los otros estilos no salen.
+- **Guardar dónde aparcas el coche**: si lo desactivas, al desconectar Android Auto no se apunta
+  nada y se olvida el sitio que hubiera guardado (ver «Tu casa y tu coche aparcado»).
 
 **Sitios (comida, gasolineras, farmacias…)**
 - Bajo el buscador hay botones por tipo: **Comida**, **Cafeterías**, **Gasolineras**,
@@ -231,7 +244,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   **casa** del panel de la ruta. Si ya tenías casa, te pregunta antes de cambiarla; tocarla sobre
   tu propia casa la quita.
 - **Coche**: cada vez que se desconecta Android Auto (al apagar el coche), NeonNav guarda donde
-  está el móvil como el sitio del coche, como en el juego.
+  está el móvil como el sitio del coche, como en el juego. Se puede quitar en **Ajustes**
+  (*Guardar dónde aparcas el coche*): entonces no apunta nada y olvida el sitio guardado.
 - Los dos salen en el mapa con su icono, un poco más grandes que el resto. Tócalos para ir.
   También salen arriba de la lista del buscador: **Casa** y **Tu coche · Aparcado hoy a las…**.
 - En el panel del coche, la **papelera** lo quita del mapa hasta la próxima desconexión.

@@ -18,7 +18,7 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 - **Navegación paso a paso**, con voz en español. Sigue guiando con la pantalla apagada o con otra
   app delante.
 - **El destino y el norte en el borde**: si el destino no cabe en pantalla, un punto en el borde
-  dice hacia dónde está; una **N** marca siempre el norte.
+  dice hacia dónde está; una **N** marca el norte.
 - **Búsqueda como en Google Maps**: por tipo (comida, cafeterías, gasolineras, farmacias…) o por
   nombre, en lo que se ve en pantalla. Salen todos en el mapa y en una lista, del más cercano al
   más lejano.
@@ -32,7 +32,10 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
   coche.
 - **Radares**: los 17 radares fijos de Gran Canaria en el mapa, con aviso por voz al acercarte en
   el sentido que vigilan, y la velocidad media en el tramo de la GC-23.
-- **Android Auto**: el mismo mapa, las búsquedas y las misiones en la pantalla del coche.
+- **Android Auto**: el mismo mapa, las búsquedas y las misiones en la pantalla del coche. Con el
+  estilo GTA V, debajo del mapa salen las barras de vida, blindaje y estamina, como en el radar del
+  juego.
+- **Ajustes**: la N, esas barras y apuntar dónde aparcas se pueden quitar (todo viene activado).
 - **Fichas de Google** (opcional): con una clave de Google propia, la ficha de cada sitio trae
   fotos, valoración y reseñas, y en el móvil la lista de resultados de las búsquedas es la de
   Google.
