@@ -74,7 +74,8 @@ cd NeonNav
 .\gradlew.bat assembleRelease
 ```
 
-El APK queda en `app\build\outputs\apk\release\app-release.apk`. Las pruebas se pasan con
+El APK queda en `app\build\outputs\apk\release\app-release.apk`. La versión de pruebas
+(`.\gradlew.bat installDebug`) se instala aparte, como «NeonNav dev». Las pruebas se pasan con
 `.\gradlew.bat testDebugUnitTest`. Si Gradle se queja de Java, usa el que trae Android Studio:
 
 ```powershell
@@ -95,7 +96,9 @@ Hecho con Kotlin, [MapLibre Native](https://maplibre.org/) y la Android for Cars
 
 - Instalada fuera de Google Play, Android Auto no la pone en el menú de apps del coche. Se abre
   sola si es la última app de navegación que usaste (ver la
-  [sección 2 del LEEME](LEEME.md#2-activarlo-en-android-auto)).
+  [sección 2 del LEEME](LEEME.md#2-activarlo-en-android-auto)). Para tenerla en ese menú, se
+  instala desde las pruebas internas de Google Play, con una cuenta de desarrollador (ver la
+  [sección 9 del LEEME](LEEME.md#9-instalarla-desde-google-play-pruebas-internas)).
 - No hay tráfico en tiempo real, ni límites de velocidad ni carriles.
 - Necesita internet: el mapa, las búsquedas y las rutas salen de servicios públicos y gratuitos.
 
