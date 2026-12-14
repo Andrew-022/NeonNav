@@ -9,6 +9,7 @@ import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import com.neonnav.geo.Geo
+import com.neonnav.map.AutoTheme
 import com.neonnav.map.MapTheme
 import com.neonnav.map.MapThemes
 import com.neonnav.model.Destination
@@ -103,8 +104,28 @@ object NavEngine {
     private val _location = MutableStateFlow<UserLocation?>(null)
     val location: StateFlow<UserLocation?> = _location.asStateFlow()
 
+    /** Cada cuánto mira el sol el estilo automático. */
+    private const val AUTO_THEME_CHECK_MS = 30_000L
+
+    private val _themeChoice = MutableStateFlow("gta6")
+
+    /** Lo elegido con el botón de capas: un tema de themes.json o el automático ([AutoTheme.ID]). */
+    val themeChoice: StateFlow<String> = _themeChoice.asStateFlow()
+
     private val _themeId = MutableStateFlow("gta6")
+
+    /** El tema que se pinta ahora: el elegido o, con el automático, el de día o el de noche. */
     val themeId: StateFlow<String> = _themeId.asStateFlow()
+
+    /** Con el automático: vuelve a mirar el sol cada poco, por si ha salido o se ha puesto. */
+    private var autoThemeJob: Job? = null
+
+    /** El automático ya miró el sol donde estás (y no en Gran Canaria, a falta de ubicación). */
+    private var autoThemeHadLocation = false
+
+    /** Hora actual (las pruebas la cambian para probar el día y la noche). */
+    @VisibleForTesting
+    internal var clock: () -> Long = System::currentTimeMillis
 
     private val _muted = MutableStateFlow(false)
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
@@ -151,7 +172,8 @@ object NavEngine {
         missions = MissionsStore(app)
         voice = Voice(app)
         locationSource = LocationSource(app) { onRawLocation(it) }
-        _themeId.value = prefs.getString("theme", "gta6") ?: "gta6"
+        _themeChoice.value = prefs.getString("theme", "gta6") ?: "gta6"
+        refreshTheme()
         _muted.value = prefs.getBoolean("muted", false)
         voice.muted = _muted.value
         radars = Radars.load(app)
@@ -176,14 +198,51 @@ object NavEngine {
 
     fun currentTheme(): MapTheme = MapThemes.byId(app, _themeId.value)
 
-    fun cycleTheme(): MapTheme {
-        val themes = MapThemes.all(app)
-        val i = themes.indexOfFirst { it.id == _themeId.value }
-        val next = themes[(i + 1).mod(themes.size)]
-        _themeId.value = next.id
-        prefs.edit().putString("theme", next.id).apply()
-        return next
+    /**
+     * Pasa al siguiente estilo del botón de capas (con el automático detrás de GTA VI Noche) y
+     * devuelve lo que hay que enseñar: su nombre o, con el automático, cuándo cambia.
+     */
+    fun cycleTheme(): String {
+        val next = AutoTheme.next(MapThemes.all(app).map { it.id }, _themeChoice.value)
+        _themeChoice.value = next
+        prefs.edit().putString("theme", next).apply()
+        refreshTheme()
+        return themeLabel()
     }
+
+    /** Cómo se llama lo elegido: el nombre del tema o, con el automático, cuándo pasa al otro. */
+    fun themeLabel(): String =
+        if (_themeChoice.value == AutoTheme.ID) AutoTheme.label(clock(), here()) else currentTheme().name
+
+    /** Pone el tema que toca pintar, y con el automático, mira el sol cada [AUTO_THEME_CHECK_MS]. */
+    private fun refreshTheme() {
+        if (_themeChoice.value != AutoTheme.ID) {
+            autoThemeJob?.cancel()
+            autoThemeJob = null
+            _themeId.value = MapThemes.byId(app, _themeChoice.value).id
+            return
+        }
+        checkAutoTheme()
+        if (autoThemeJob?.isActive != true) {
+            autoThemeJob = scope.launch {
+                while (true) {
+                    delay(AUTO_THEME_CHECK_MS)
+                    checkAutoTheme()
+                }
+            }
+        }
+    }
+
+    /** Con el automático: el tema de día o el de noche, según el sol donde estás ahora. */
+    @VisibleForTesting
+    internal fun checkAutoTheme() {
+        if (_themeChoice.value != AutoTheme.ID) return
+        val where = here()
+        autoThemeHadLocation = where != null
+        _themeId.value = AutoTheme.effective(AutoTheme.ID, clock(), where)
+    }
+
+    private fun here(): LatLon? = _location.value?.let { LatLon(it.lat, it.lon) }
 
     fun toggleMute(): Boolean {
         val m = !_muted.value
@@ -262,6 +321,8 @@ object NavEngine {
             _location.value = UserLocation(p.lat, p.lon, lastBearing, speed, accuracy, onRoute = false, loc.elapsedRealtimeNanos)
         }
         checkRadars(loc.elapsedRealtimeNanos)
+        // El automático miró el sol de Gran Canaria a falta de ubicación: ahora, el de donde estás.
+        if (!autoThemeHadLocation) checkAutoTheme()
     }
 
     /** Los radares, con la posición que se acaba de enseñar (pegada a la ruta si se navega). */

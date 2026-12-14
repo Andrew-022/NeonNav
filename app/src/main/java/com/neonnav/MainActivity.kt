@@ -1662,8 +1662,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupButtons() {
         b.btnTheme.setOnClickListener {
-            val theme = NavEngine.cycleTheme()
-            toast("Estilo: ${theme.name}")
+            toast("Estilo: ${NavEngine.cycleTheme()}")
         }
         b.btnMute.setOnClickListener {
             val muted = NavEngine.toggleMute()
