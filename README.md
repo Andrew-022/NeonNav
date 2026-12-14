@@ -43,11 +43,23 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 
 | Ruta | Navegando, con aviso de radar | Un municipio con su contorno |
 |:---:|:---:|:---:|
-| <img src="docs/capturas/ruta.jpg" width="240" alt="Ruta en rosa por la Avenida Marítima de Las Palmas hasta el Teatro Pérez Galdós, con los radares en el mapa"> | <img src="docs/capturas/radar.jpg" width="240" alt="Guiado con la siguiente maniobra arriba y el aviso de un radar de 80 a 250 metros"> | <img src="docs/capturas/zona-teror.jpg" width="240" alt="El municipio de Teror resaltado con su contorno sobre el relieve"> |
+| <img src="docs/capturas/ruta.jpg" width="240" alt="Ruta en rosa por la Avenida Marítima de Las Palmas hasta el Teatro Pérez Galdós, con los radares en el mapa"> | <img src="docs/capturas/radar.jpg" width="240" alt="Guiado de noche por la Avenida Marítima, con la siguiente maniobra arriba, el aviso de un radar de 80 a 250 metros y la N del norte abajo"> | <img src="docs/capturas/zona-teror.jpg" width="240" alt="El municipio de Teror resaltado con su contorno sobre el relieve"> |
 | **Ficha de una misión** | **Una misión y una misión secundaria** | **Al llegar** |
 | <img src="docs/capturas/mision.jpg" width="240" alt="Ficha de la misión «Atardecer en Las Canteras», con el círculo naranja de Ana en el mapa"> | <img src="docs/capturas/misiones-en-el-mapa.jpg" width="240" alt="El círculo de la misión de Ana y la estrella de un sitio favorito en el mapa"> | <img src="docs/capturas/mision-completada.jpg" width="240" alt="Rótulo «¡Misión completada!» al llegar al destino"> |
 
-Capturas del emulador, en Las Palmas de Gran Canaria y Teror. La misión de Ana es de ejemplo.
+Capturas del emulador, en Las Palmas de Gran Canaria y Teror, menos la del radar, que es de un
+móvil de verdad con la posición simulada. La misión de Ana es de ejemplo.
+
+### En el coche (Android Auto)
+
+| El mapa | La ruta, antes de salir | Navegando, con aviso de radar |
+|:---:|:---:|:---:|
+| <img src="docs/capturas/coche-mapa.jpg" width="240" alt="Mapa del coche en relieve por Triana, con los iconos de tiendas y bares, el botón Buscar y la N del norte"> | <img src="docs/capturas/coche-ruta.jpg" width="240" alt="Ruta en rosa por la Avenida Marítima hasta el Teatro Pérez Galdós, con los radares y el botón Iniciar"> | <img src="docs/capturas/coche-radar.jpg" width="240" alt="Guiado en el coche con el aviso del radar de 80 a la izquierda y la siguiente maniobra a la derecha"> |
+
+Capturas de la pantalla de coche de Google en el PC (Desktop Head Unit), con un móvil de verdad
+conectado y la posición simulada (ver la
+[sección 8 del LEEME](LEEME.md#8-probar-android-auto-en-el-pc-opcional)). Solo sale la parte de
+NeonNav, no el resto de la pantalla de Android Auto.
 
 ## Compilar
 
