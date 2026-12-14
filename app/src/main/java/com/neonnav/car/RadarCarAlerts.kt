@@ -1,10 +1,13 @@
 package com.neonnav.car
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.model.Alert
+import androidx.car.app.model.AlertCallback
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarText
 import androidx.car.app.versioning.CarAppApiLevels
@@ -15,59 +18,72 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.neonnav.map.RadarIcons
 import com.neonnav.nav.NavEngine
-import com.neonnav.radar.Radar
 import com.neonnav.radar.RadarWatch
-import com.neonnav.util.Format
 import kotlinx.coroutines.launch
 
 /**
- * Los avisos de radar en la pantalla del coche: una tarjeta de Android Auto (Alert) durante unos
- * segundos al empezar cada aviso y al acabar un tramo. Los radares se ven además en el mapa del coche,
- * y la voz los dice igual que en el móvil. Con un Android Auto antiguo (sin Alert) sale como aviso corto.
+ * Los avisos de radar en la pantalla del coche: una tarjeta de Android Auto (Alert) desde que
+ * empieza el aviso hasta pasar el radar, con los metros bajando como en el móvil, y otra unos
+ * segundos al acabar un tramo (RadarAlertPlan decide cuándo). Los radares se ven además en el mapa
+ * del coche, y la voz los dice igual que en el móvil. Con un Android Auto antiguo (sin Alert) sale
+ * un aviso corto al empezar, sin metros que bajen.
  */
 class RadarCarAlerts(private val carContext: CarContext, lifecycle: Lifecycle) : DefaultLifecycleObserver {
+
+    private val plan = RadarAlertPlan()
+    private val main = Handler(Looper.getMainLooper())
 
     init {
         lifecycle.addObserver(this)
     }
 
     override fun onCreate(owner: LifecycleOwner) {
-        owner.lifecycleScope.launch { NavEngine.radarEvents.collect { show(it) } }
-    }
-
-    private fun show(event: RadarWatch.Event) {
-        val t = texts(event)
-        try {
-            if (carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_5) {
-                val alert = Alert.Builder(ALERT_ID, CarText.create(t.title), DURATION_MS)
-                    .setSubtitle(CarText.create(t.subtitle))
-                    .setIcon(CarIcon.Builder(IconCompat.createWithBitmap(RadarIcons.sign(t.limit, ICON_PX))).build())
-                    .build()
-                carContext.getCarService(AppManager::class.java).showAlert(alert)
-            } else {
-                CarToast.makeText(carContext, "${t.title} · ${t.subtitle}", CarToast.LENGTH_LONG).show()
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "No se pudo enseñar el aviso de radar", e)
+        owner.lifecycleScope.launch { NavEngine.radar.collect { w -> plan.onWarning(w)?.let(::run) } }
+        owner.lifecycleScope.launch {
+            NavEngine.radarEvents.collect { e -> if (e is RadarWatch.Event.SectionEnd) run(plan.onSectionEnd(e)) }
         }
     }
 
-    internal data class Texts(val title: String, val subtitle: String, val limit: Int?)
+    private fun run(command: RadarAlertPlan.Command) {
+        try {
+            val alerts = carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_5
+            when (command) {
+                is RadarAlertPlan.Command.Show -> when {
+                    alerts -> appManager().showAlert(alert(command))
+                    command.fresh -> CarToast.makeText(carContext, "${command.texts.title} · ${command.texts.subtitle}", CarToast.LENGTH_LONG).show()
+                }
+                RadarAlertPlan.Command.Dismiss -> if (alerts) appManager().dismissAlert(ALERT_ID)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo enseñar o quitar el aviso de radar", e)
+        }
+    }
+
+    private fun appManager(): AppManager = carContext.getCarService(AppManager::class.java)
+
+    private fun alert(c: RadarAlertPlan.Command.Show): Alert {
+        val duration = if (c.untilPassed) Alert.DURATION_SHOW_INDEFINITELY.toLong() else DURATION_MS
+        return Alert.Builder(ALERT_ID, CarText.create(c.texts.title), duration)
+            .setSubtitle(CarText.create(c.texts.subtitle))
+            .setIcon(CarIcon.Builder(IconCompat.createWithBitmap(RadarIcons.sign(c.texts.limit, ICON_PX))).build())
+            .setCallback(object : AlertCallback {
+                override fun onCancel(reason: Int) = closed(c.seq, reason != AlertCallback.REASON_TIMEOUT)
+                override fun onDismiss() = closed(c.seq, false)
+            })
+            .build()
+    }
+
+    /** Por si Android Auto avisa desde otro hilo: el plan solo se toca en el principal. */
+    private fun closed(seq: Int, byDriver: Boolean) {
+        main.post { plan.onClosed(seq, byDriver) }
+    }
 
     companion object {
         private const val TAG = "RadarCarAlerts"
         private const val ALERT_ID = 86
+
+        /** Lo que dura «Fin del tramo». */
         private const val DURATION_MS = 8_000L
         private const val ICON_PX = 128
-
-        /** Lo que pone la tarjeta: "Radar · 100 km/h" / "A 450 m · GC-1 · km 15,3". */
-        internal fun texts(e: RadarWatch.Event): Texts = when (e) {
-            is RadarWatch.Event.Ahead -> {
-                val what = if (e.radar.kind == Radar.Kind.SECTION_START) "Radar de tramo" else "Radar"
-                Texts(what + (e.radar.limit?.let { " · $it km/h" } ?: ""), "A ${Format.distance(e.distance)} · ${e.radar.label}", e.radar.limit)
-            }
-            is RadarWatch.Event.SectionEnd ->
-                Texts("Fin del tramo", e.averageKmh?.let { "Tu media: $it km/h" } ?: e.radar.label, e.radar.limit)
-        }
     }
 }

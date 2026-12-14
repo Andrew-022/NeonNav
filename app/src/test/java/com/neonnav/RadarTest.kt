@@ -9,7 +9,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
-import com.neonnav.car.RadarCarAlerts
+import com.neonnav.car.RadarAlertPlan
 import com.neonnav.map.MapThemes
 import com.neonnav.map.RadarIcons
 import com.neonnav.nav.NavEngine
@@ -19,6 +19,7 @@ import com.neonnav.radar.RadarWatch
 import com.neonnav.radar.Radars
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -205,12 +206,92 @@ class RadarTest {
 
     @Test
     fun carAlertTexts() {
-        val t = RadarCarAlerts.texts(RadarWatch.Event.Ahead(north, 450.0))
+        val t = RadarAlertPlan.approach(north, 450.0)
         assertEquals("Radar · 100 km/h", t.title)
-        assertTrue(t.subtitle, t.subtitle.startsWith("A ") && t.subtitle.endsWith("GC-1 · km 15,3"))
-        val end = RadarCarAlerts.texts(RadarWatch.Event.SectionEnd(north, 76))
-        assertEquals("Fin del tramo", end.title)
-        assertEquals("Tu media: 76 km/h", end.subtitle)
+        assertEquals("A 450 m · GC-1 · km 15,3", t.subtitle)
+        assertEquals(100, t.limit)
+        val end = RadarAlertPlan().onSectionEnd(RadarWatch.Event.SectionEnd(north, 76)) as RadarAlertPlan.Command.Show
+        assertEquals("Fin del tramo", end.texts.title)
+        assertEquals("Tu media: 76 km/h", end.texts.subtitle)
+        assertFalse("«Fin del tramo» dura unos segundos", end.untilPassed)
+    }
+
+    @Test
+    fun carAlertCountsDownUntilThePassedRadar() {
+        val plan = RadarAlertPlan()
+        val out = drive(RadarWatch(listOf(north)), from = move(28.0, -15.4, 180.0, 1200.0), heading = 0.0, speed = 25.0, seconds = 85)
+        val commands = out.mapNotNull { plan.onWarning(it.warning) }
+        val shows = commands.filterIsInstance<RadarAlertPlan.Command.Show>()
+        assertTrue("Sale al empezar el aviso", shows.first().fresh && shows.first().untilPassed)
+        assertEquals("Una sola tarjeta nueva; las demás la cambian", 1, shows.count { it.fresh })
+        assertTrue("Todas se quedan hasta pasar el radar", shows.all { it.untilPassed && it.texts.title == "Radar · 100 km/h" })
+        val meters = shows.map { Regex("""^A (\d+) m · GC-1 · km 15,3$""").find(it.texts.subtitle)!!.groupValues[1].toInt() }
+        assertTrue("Los metros bajan: $meters", meters.zipWithNext().all { (a, b) -> b < a })
+        assertTrue("Hasta muy cerca: $meters", meters.last() <= 50)
+        // Los mismos textos que el móvil, y solo se vuelve a mandar cuando cambia.
+        val phone = out.mapNotNull { it.warning }.map { RadarAlertPlan.approach(it.radar, it.distance).subtitle }
+        assertEquals(phone.distinct(), shows.map { it.texts.subtitle })
+        assertEquals("Y se quita al pasarlo, cuando el móvil", RadarAlertPlan.Command.Dismiss, commands.last())
+        assertEquals(1, commands.count { it == RadarAlertPlan.Command.Dismiss })
+    }
+
+    @Test
+    fun carAlertStaysClosedWhenTheDriverClosesIt() {
+        val plan = RadarAlertPlan()
+        val out = drive(RadarWatch(listOf(north)), from = move(28.0, -15.4, 180.0, 1200.0), heading = 0.0, speed = 25.0, seconds = 85)
+        val commands = mutableListOf<RadarAlertPlan.Command>()
+        for (u in out) {
+            val c = plan.onWarning(u.warning) ?: continue
+            commands += c
+            // El conductor la cierra en cuanto sale.
+            if (c is RadarAlertPlan.Command.Show && c.fresh) plan.onClosed(c.seq, byDriver = true)
+        }
+        assertEquals("No vuelve a salir", 1, commands.count { it is RadarAlertPlan.Command.Show })
+        assertEquals(RadarAlertPlan.Command.Dismiss, commands.last())
+    }
+
+    @Test
+    fun carAlertIgnoresTheCardItReplaced() {
+        val plan = RadarAlertPlan()
+        val first = plan.onWarning(RadarWatch.Warning(north, 600.0, false, null, false)) as RadarAlertPlan.Command.Show
+        val second = plan.onWarning(RadarWatch.Warning(north, 450.0, false, null, false)) as RadarAlertPlan.Command.Show
+        assertFalse(second.fresh)
+        // Android Auto quita la vieja al poner la nueva: no es que la cierre el conductor.
+        plan.onClosed(first.seq, byDriver = false)
+        assertNotNull("Sigue bajando", plan.onWarning(RadarWatch.Warning(north, 300.0, false, null, false)))
+        // Lo mismo dicho sobre la última sí cuenta.
+        val third = plan.onWarning(RadarWatch.Warning(north, 200.0, false, null, false)) as RadarAlertPlan.Command.Show
+        plan.onClosed(third.seq, byDriver = false)
+        assertNull(plan.onWarning(RadarWatch.Warning(north, 100.0, false, null, false)))
+        // Otro radar vuelve a sacarla.
+        val other = north.copy(id = "otro")
+        assertTrue((plan.onWarning(RadarWatch.Warning(other, 500.0, false, null, false)) as RadarAlertPlan.Command.Show).fresh)
+    }
+
+    @Test
+    fun carAlertForASection() {
+        val start = Radar("s", 28.0, -15.4, Radar.Kind.SECTION_START, 80, listOf(180.0), "GC-23 · km 1,4", "t", 2000.0)
+        val endPos = move(28.0, -15.4, 180.0, 2000.0)
+        val end = Radar("e", endPos.first, endPos.second, Radar.Kind.SECTION_END, 80, listOf(180.0), "GC-23 · km 4,0", "t")
+        val plan = RadarAlertPlan()
+        val commands = mutableListOf<RadarAlertPlan.Command>()
+        for (u in drive(RadarWatch(listOf(start, end)), from = move(28.0, -15.4, 0.0, 800.0), heading = 180.0, speed = 20.0, seconds = 160)) {
+            plan.onWarning(u.warning)?.let { commands += it }
+            (u.event as? RadarWatch.Event.SectionEnd)?.let { commands += plan.onSectionEnd(it) }
+        }
+        val shows = commands.filterIsInstance<RadarAlertPlan.Command.Show>()
+        assertEquals("Radar de tramo · 80 km/h", shows.first().texts.title)
+        // Se quita al entrar en el tramo y no vuelve hasta el final.
+        val dismissAt = commands.indexOf(RadarAlertPlan.Command.Dismiss)
+        assertTrue(dismissAt > 0)
+        val after = commands.drop(dismissAt + 1)
+        assertEquals(1, after.size)
+        val endCard = after.single() as RadarAlertPlan.Command.Show
+        assertEquals("Fin del tramo", endCard.texts.title)
+        assertEquals("Tu media: 72 km/h", endCard.texts.subtitle)
+        assertFalse(endCard.untilPassed)
+        // «Fin del tramo» no se quita sola por no haber aviso: dura sus segundos.
+        assertNull(plan.onWarning(null))
     }
 
     // ------------------------------------------------------------------ Ayudas
