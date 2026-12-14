@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo en la versión de pruebas: pantallas para probar sin Android Auto ni buscar en el mapa. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".debug.CarSurfaceSimActivity"
+            android:exported="true"
+            android:label="Coche simulado" />
+        <!-- Las fichas de Google con los colores de la app (GoogleCardDebugActivity). -->
+        <activity
+            android:name=".debug.GoogleCardDebugActivity"
+            android:exported="true"
+            android:label="Fichas de Google"
+            android:theme="@style/Theme.NeonNav" />
+    </application>
+</manifest>

@@ -1,0 +1,544 @@
+package com.neonnav.nav
+
+import android.Manifest
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.location.Location
+import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
+import androidx.core.content.ContextCompat
+import com.neonnav.geo.Geo
+import com.neonnav.map.MapTheme
+import com.neonnav.map.MapThemes
+import com.neonnav.model.Destination
+import com.neonnav.model.LatLon
+import com.neonnav.model.ParkedCar
+import com.neonnav.model.Route
+import com.neonnav.net.ValhallaRouter
+import com.neonnav.radar.Radar
+import com.neonnav.radar.RadarWatch
+import com.neonnav.radar.Radars
+import com.neonnav.util.Format
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Cerebro de la app: destino, ruta, progreso, desvíos y voz.
+ * Lo comparten el móvil y Android Auto: lo que hagas en uno se refleja en el otro.
+ */
+object NavEngine {
+
+    sealed interface State {
+        data object Idle : State
+        data class Preview(val destination: Destination, val route: Route?, val loading: Boolean, val error: String?) : State
+        data class Navigating(val destination: Destination, val route: Route, val progress: Progress, val rerouting: Boolean) : State
+        data class Arrived(val destination: Destination) : State
+    }
+
+    data class Progress(
+        /** Índice (en route.maneuvers) de la próxima maniobra. */
+        val maneuverIndex: Int,
+        val distanceToManeuver: Double,
+        val distanceRemaining: Double,
+        val timeRemaining: Double,
+        /** Segmento de la geometría de la ruta en el que estamos. */
+        val segment: Int,
+    )
+
+    data class UserLocation(
+        val lat: Double,
+        val lon: Double,
+        val bearing: Double,
+        val speed: Double,
+        val accuracy: Double,
+        val onRoute: Boolean,
+        /** Momento de la lectura GPS (reloj elapsedRealtimeNanos). */
+        val timeNanos: Long,
+    ) {
+        /** Una posición de hace más de 2 minutos no sirve para calcular rutas. */
+        fun isFresh(): Boolean = (SystemClock.elapsedRealtimeNanos() - timeNanos) in 0..MAX_AGE_NANOS
+    }
+
+    private const val MAX_AGE_NANOS = 120_000_000_000L
+
+    /** Hasta qué antigüedad la última posición vale como "aquí se ha aparcado" (10 min: garajes sin cobertura). */
+    private const val PARKED_MAX_AGE_NANOS = 600_000_000_000L
+
+    private val DESTINATION_TYPES = setOf(4, 5, 6)
+    private const val ROUNDABOUT_ENTER = 26
+    private const val ROUNDABOUT_EXIT = 27
+
+    private lateinit var app: Context
+    private lateinit var prefs: SharedPreferences
+    lateinit var places: PlacesStore
+        private set
+    lateinit var missions: MissionsStore
+        private set
+    private lateinit var voice: Voice
+    private lateinit var locationSource: LocationSource
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val _location = MutableStateFlow<UserLocation?>(null)
+    val location: StateFlow<UserLocation?> = _location.asStateFlow()
+
+    private val _themeId = MutableStateFlow("gta6")
+    val themeId: StateFlow<String> = _themeId.asStateFlow()
+
+    private val _muted = MutableStateFlow(false)
+    val muted: StateFlow<Boolean> = _muted.asStateFlow()
+
+    private val _inCar = MutableStateFlow(false)
+
+    /** NeonNav está abierto en la pantalla del coche (mientras tanto el coche aparcado no se pinta: vas en él). */
+    val inCar: StateFlow<Boolean> = _inCar.asStateFlow()
+
+    /** Los radares fijos y de tramo que se pintan en el mapa y de los que se avisa (assets/radars.json). */
+    var radars: List<Radar> = emptyList()
+        private set
+    private var radarWatch = RadarWatch(emptyList())
+
+    private val _radar = MutableStateFlow<RadarWatch.Warning?>(null)
+
+    /** El aviso de radar de ahora, o null si no hay ninguno. */
+    val radar: StateFlow<RadarWatch.Warning?> = _radar.asStateFlow()
+
+    private val _radarEvents = MutableSharedFlow<RadarWatch.Event>(extraBufferCapacity = 4)
+
+    /** Los momentos de los radares (empieza un aviso, se acaba un tramo), para la pantalla del coche. */
+    val radarEvents: SharedFlow<RadarWatch.Event> = _radarEvents.asSharedFlow()
+
+    private val locationClients = mutableSetOf<String>()
+    private var carSessions = 0
+    private var tripStartNanos = 0L
+    private var routeJob: Job? = null
+    private var arrivalJob: Job? = null
+    private var lastRaw: Location? = null
+    private var lastSpeed = 0.0
+    private var bearingAnchor: LatLon? = null
+    private var lastBearing = 0.0
+    private var offRouteStrikes = 0
+    private var lastRerouteAt = 0L
+    private var searchFrom = 0
+    private var announcedFar = -1
+    private var announcedNear = -1
+
+    fun init(context: Context) {
+        app = context.applicationContext
+        prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        places = PlacesStore(app)
+        missions = MissionsStore(app)
+        voice = Voice(app)
+        locationSource = LocationSource(app) { onRawLocation(it) }
+        _themeId.value = prefs.getString("theme", "gta6") ?: "gta6"
+        _muted.value = prefs.getBoolean("muted", false)
+        voice.muted = _muted.value
+        radars = Radars.load(app)
+        radarWatch = RadarWatch(radars)
+    }
+
+    /** Para las pruebas automáticas: recibe todo lo que se dice por voz. */
+    @VisibleForTesting
+    internal var onSpeak: ((String) -> Unit)? = null
+
+    @VisibleForTesting
+    internal fun setStateForTest(state: State) {
+        _state.value = state
+    }
+
+    private fun say(text: String, interrupt: Boolean = false) {
+        onSpeak?.invoke(text)
+        voice.speak(text, interrupt)
+    }
+
+    // ---------------------------------------------------------------- Ajustes
+
+    fun currentTheme(): MapTheme = MapThemes.byId(app, _themeId.value)
+
+    fun cycleTheme(): MapTheme {
+        val themes = MapThemes.all(app)
+        val i = themes.indexOfFirst { it.id == _themeId.value }
+        val next = themes[(i + 1).mod(themes.size)]
+        _themeId.value = next.id
+        prefs.edit().putString("theme", next.id).apply()
+        return next
+    }
+
+    fun toggleMute(): Boolean {
+        val m = !_muted.value
+        _muted.value = m
+        voice.muted = m
+        if (m) voice.stop()
+        prefs.edit().putBoolean("muted", m).apply()
+        return m
+    }
+
+    // ---------------------------------------------------------------- Ubicación
+
+    fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Cada pantalla que muestra el mapa pide la ubicación con una etiqueta y la suelta al irse. */
+    fun acquireLocation(tag: String) {
+        locationClients += tag
+        refreshLocationUpdates()
+    }
+
+    fun releaseLocation(tag: String) {
+        locationClients -= tag
+        refreshLocationUpdates()
+    }
+
+    fun onPermissionsChanged() = refreshLocationUpdates()
+
+    private fun refreshLocationUpdates() {
+        val needed = locationClients.isNotEmpty() || _state.value is State.Navigating
+        if (needed && hasLocationPermission()) locationSource.start() else if (!needed) locationSource.stop()
+    }
+
+    fun currentLatLon(): LatLon? = _location.value?.takeIf { it.isFresh() }?.let { LatLon(it.lat, it.lon) }
+
+    private fun freshRaw(): Location? =
+        lastRaw?.takeIf { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) in 0..MAX_AGE_NANOS }
+
+    private fun currentHeading(): Double? = if (lastSpeed > 2.0) lastBearing else null
+
+    /** La velocidad (m/s) según la última posición, o null si no hay una reciente. */
+    fun currentSpeed(): Double? = freshRaw()?.let { lastSpeed }
+
+    @VisibleForTesting
+    internal fun onRawLocation(loc: Location) {
+        val p = LatLon(loc.latitude, loc.longitude)
+        val prev = lastRaw
+        var speed = if (loc.hasSpeed()) loc.speed.toDouble() else -1.0
+        if (speed < 0) {
+            speed = 0.0
+            if (prev != null) {
+                val dt = (loc.elapsedRealtimeNanos - prev.elapsedRealtimeNanos) / 1e9
+                if (dt in 0.2..10.0) speed = Geo.distance(prev.latitude, prev.longitude, p.lat, p.lon) / dt
+            }
+        }
+        if (loc.hasBearing() && speed > 1.5) {
+            lastBearing = loc.bearing.toDouble()
+            bearingAnchor = p
+        } else {
+            val anchor = bearingAnchor
+            if (anchor == null) {
+                bearingAnchor = p
+            } else if (Geo.distance(anchor, p) > 8.0) {
+                lastBearing = Geo.bearing(anchor, p)
+                bearingAnchor = p
+            }
+        }
+        lastRaw = loc
+        lastSpeed = speed
+        val accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 20.0
+        val st = _state.value
+        if (st is State.Navigating) {
+            updateNavigation(st, p, speed, accuracy, loc.elapsedRealtimeNanos)
+        } else {
+            _location.value = UserLocation(p.lat, p.lon, lastBearing, speed, accuracy, onRoute = false, loc.elapsedRealtimeNanos)
+        }
+        checkRadars(loc.elapsedRealtimeNanos)
+    }
+
+    /** Los radares, con la posición que se acaba de enseñar (pegada a la ruta si se navega). */
+    private fun checkRadars(timeNanos: Long) {
+        val u = _location.value?.takeIf { it.timeNanos == timeNanos } ?: return
+        val out = radarWatch.update(u.lat, u.lon, u.bearing, u.speed, timeNanos / 1_000_000)
+        _radar.value = out.warning
+        out.event?.let { _radarEvents.tryEmit(it) }
+        out.speech?.let { say(it) }
+    }
+
+    // ---------------------------------------------------------------- El coche
+
+    /**
+     * Empieza una sesión en la pantalla del coche. La ubicación sigue activa hasta que se
+     * desconecte (aunque en el coche se vea otra app), para saber dónde se queda aparcado.
+     */
+    fun carConnected() {
+        if (carSessions++ == 0) tripStartNanos = SystemClock.elapsedRealtimeNanos()
+        _inCar.value = true
+        acquireLocation("car")
+    }
+
+    /** Se ha desconectado Android Auto (lo normal: se ha apagado el coche). Ahí se queda aparcado. */
+    fun carDisconnected() {
+        carSessions = (carSessions - 1).coerceAtLeast(0)
+        if (carSessions > 0) return
+        val now = SystemClock.elapsedRealtimeNanos()
+        places.setParkedCar(parkedAfterTrip(places.parkedCar.value, lastRaw, tripStartNanos, now, System.currentTimeMillis()))
+        _inCar.value = false
+        releaseLocation("car")
+    }
+
+    /**
+     * Dónde queda el coche al acabar un viaje:
+     * - con una posición reciente, ahí (aunque sea de hace unos minutos: en un garaje se pierde la señal);
+     * - si solo hay una vieja pero llegó durante el viaje, el coche se ha movido y no se sabe a dónde: ninguno;
+     * - si en todo el viaje no llegó ninguna, no se sabe nada nuevo: el de antes.
+     */
+    @VisibleForTesting
+    internal fun parkedAfterTrip(previous: ParkedCar?, fix: Location?, tripStart: Long, now: Long, nowMillis: Long): ParkedCar? {
+        val fixTime = fix?.elapsedRealtimeNanos ?: return previous
+        return when {
+            now - fixTime in 0..PARKED_MAX_AGE_NANOS -> ParkedCar(fix.latitude, fix.longitude, nowMillis)
+            fixTime >= tripStart -> null
+            else -> previous
+        }
+    }
+
+    // ---------------------------------------------------------------- Rutas
+
+    fun preview(dest: Destination) {
+        routeJob?.cancel()
+        arrivalJob?.cancel()
+        val wasNavigating = _state.value is State.Navigating
+        _state.value = State.Preview(dest, route = null, loading = true, error = null)
+        if (wasNavigating) endNavigationSideEffects()
+        acquireLocation("preview")
+        routeJob = scope.launch {
+            try {
+                val from = currentLatLon()
+                    ?: withTimeoutOrNull(20_000) { _location.filterNotNull().first { it.isFresh() } }?.let { LatLon(it.lat, it.lon) }
+                if (from == null) {
+                    val msg = if (hasLocationPermission()) "Todavía no tengo tu ubicación GPS" else "Falta el permiso de ubicación"
+                    updatePreview(dest) { it.copy(loading = false, error = msg) }
+                    return@launch
+                }
+                val route = ValhallaRouter.route(from, dest.latLon, currentHeading())
+                updatePreview(dest) { it.copy(route = route, loading = false, error = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updatePreview(dest) { it.copy(loading = false, error = friendlyError(e)) }
+            } finally {
+                releaseLocation("preview")
+            }
+        }
+    }
+
+    fun cancelPreview() {
+        if (_state.value is State.Preview) {
+            routeJob?.cancel()
+            _state.value = State.Idle
+        }
+    }
+
+    fun startNavigation() {
+        val st = _state.value as? State.Preview ?: return
+        val route = st.route ?: return
+        arrivalJob?.cancel()
+        // Las misiones ya tienen su propio apartado: no se repiten en "recientes".
+        if (missions.at(st.destination) == null) places.addRecent(st.destination)
+        resetTracking()
+        lastRerouteAt = 0L
+        _state.value = State.Navigating(st.destination, route, computeProgress(route, 0.0, 0), rerouting = false)
+        refreshLocationUpdates()
+        NavigationService.start(app)
+        say(route.maneuvers.firstOrNull()?.verbalPre ?: "Iniciando ruta.", interrupt = true)
+        freshRaw()?.let { onRawLocation(it) }
+    }
+
+    fun stopNavigation() {
+        routeJob?.cancel()
+        arrivalJob?.cancel()
+        val wasNavigating = _state.value is State.Navigating
+        _state.value = State.Idle
+        if (wasNavigating) voice.stop()
+        endNavigationSideEffects()
+    }
+
+    private inline fun updatePreview(dest: Destination, change: (State.Preview) -> State.Preview) {
+        val cur = _state.value
+        if (cur is State.Preview && cur.destination == dest) _state.value = change(cur)
+    }
+
+    private fun friendlyError(e: Exception): String = when (e) {
+        is UnknownHostException, is SocketTimeoutException -> "Sin conexión con el servidor de rutas"
+        else -> e.message ?: "No se pudo calcular la ruta"
+    }
+
+    private fun endNavigationSideEffects() {
+        NavigationService.stop(app)
+        refreshLocationUpdates()
+    }
+
+    private fun resetTracking() {
+        searchFrom = 0
+        offRouteStrikes = 0
+        announcedFar = -1
+        announcedNear = -1
+    }
+
+    // ---------------------------------------------------------------- Seguimiento
+
+    private fun updateNavigation(st: State.Navigating, p: LatLon, speed: Double, accuracy: Double, timeNanos: Long) {
+        val route = st.route
+        val lastSegment = route.points.size - 2
+        var proj = Geo.nearestOnRoute(route.points, p, searchFrom - 2, searchFrom + 400) ?: return
+        if (proj.distance > 60.0) {
+            // Quizá nos hemos saltado un trozo (túnel, GPS perdido): buscamos en toda la ruta.
+            Geo.nearestOnRoute(route.points, p, 0, lastSegment)?.let { if (it.distance < proj.distance - 5.0) proj = it }
+        }
+        val threshold = max(35.0, min(80.0, accuracy * 1.5))
+        val onRoute = proj.distance <= threshold
+        if (onRoute) {
+            offRouteStrikes = 0
+            searchFrom = proj.segment
+        } else {
+            offRouteStrikes++
+        }
+
+        val segStart = route.cumulative[proj.segment]
+        val segEnd = route.cumulative[proj.segment + 1]
+        val along = segStart + proj.t * (segEnd - segStart)
+        val progress = computeProgress(route, along, proj.segment)
+
+        // Pegamos la flecha a la carretera cuando vamos por la ruta, como en el juego.
+        val shown = if (onRoute) proj.point else p
+        val bearing = if (onRoute) Geo.bearing(proj.point, pointAt(route, along + 20.0)) else lastBearing
+        _location.value = UserLocation(shown.lat, shown.lon, bearing, speed, accuracy, onRoute, timeNanos)
+
+        val previousIndex = st.progress.maneuverIndex
+        _state.value = st.copy(progress = progress)
+        announce(route, progress, previousIndex, speed)
+
+        val toDestination = Geo.distance(p, st.destination.latLon)
+        if ((onRoute && progress.distanceRemaining < 25.0) || toDestination < 25.0) {
+            arrive(st)
+            return
+        }
+        if (!onRoute && offRouteStrikes >= 3 && !st.rerouting &&
+            SystemClock.elapsedRealtime() - lastRerouteAt > 10_000
+        ) {
+            reroute(p)
+        }
+    }
+
+    private fun computeProgress(route: Route, along: Double, segment: Int): Progress {
+        val ms = route.maneuvers
+        var idx = ms.indexOfFirst { it.beginShapeIndex > 0 && route.metersAt(it.beginShapeIndex) > along + 3.0 }
+        if (idx < 0) idx = ms.size - 1
+        if (idx == 0) idx = min(1, ms.size - 1)
+        val distToManeuver = max(0.0, route.metersAt(ms[idx].beginShapeIndex) - along)
+        val remaining = max(0.0, route.totalMeters - along)
+        val current = ms[max(0, idx - 1)]
+        val curStart = route.metersAt(current.beginShapeIndex)
+        val curEnd = route.metersAt(current.endShapeIndex)
+        val curLen = curEnd - curStart
+        var time = 0.0
+        if (curLen > 1.0) time += current.timeSeconds * ((curEnd - along).coerceIn(0.0, curLen) / curLen)
+        for (k in idx until ms.size) time += ms[k].timeSeconds
+        return Progress(idx, distToManeuver, remaining, time, segment)
+    }
+
+    private fun pointAt(route: Route, meters: Double): LatLon = route.pointAt(meters)
+
+    private fun announce(route: Route, p: Progress, previousIndex: Int, speed: Double) {
+        val ms = route.maneuvers
+        val idx = p.maneuverIndex
+        if (idx > previousIndex && previousIndex >= 0) {
+            val passed = ms[idx - 1]
+            if (p.distanceToManeuver > 2000.0 && passed.verbalPost != null) say(passed.verbalPost)
+        }
+        val m = ms[idx]
+        val prev = ms.getOrNull(idx - 1)
+        // "Salga de la rotonda" ya va implícito en "tome la salida 2.ª": no saturamos con avisos.
+        if (m.type == ROUNDABOUT_EXIT && prev?.type == ROUNDABOUT_ENTER && prev.roundaboutExitCount > 0) {
+            announcedNear = idx
+            announcedFar = idx
+            return
+        }
+        val d = p.distanceToManeuver
+        val near = max(45.0, speed * 6.0)
+        val far = when {
+            speed > 25 -> 1500.0
+            speed > 16 -> 800.0
+            speed > 8 -> 400.0
+            else -> 250.0
+        }
+        if (announcedNear != idx && d <= near) {
+            announcedNear = idx
+            announcedFar = idx
+            val base = m.verbalPre ?: m.instruction
+            val next = ms.getOrNull(idx + 1)
+            val gap = if (next != null) route.metersAt(next.beginShapeIndex) - route.metersAt(m.beginShapeIndex) else Double.MAX_VALUE
+            val alreadyChained = base.contains("Después", ignoreCase = true) || base.contains("Luego", ignoreCase = true)
+            val text = if (next != null && gap < 120.0 && next.type !in DESTINATION_TYPES && next.type != ROUNDABOUT_EXIT && !alreadyChained) {
+                "$base Luego, ${Format.lowerFirst(next.verbalAlert ?: next.instruction)}"
+            } else {
+                base
+            }
+            say(text)
+        } else if (announcedFar != idx && d <= far && d > near * 1.8) {
+            announcedFar = idx
+            val text = m.verbalAlert ?: m.verbalPre ?: m.instruction
+            say("${Format.spokenDistance(d)}, ${Format.lowerFirst(text)}")
+        }
+    }
+
+    private fun arrive(st: State.Navigating) {
+        val lastIndex = st.route.maneuvers.lastIndex
+        if (announcedNear != lastIndex) say(st.route.maneuvers.lastOrNull()?.verbalPre ?: "Has llegado a tu destino.")
+        if (missions.at(st.destination) != null) {
+            say("¡Misión completada!")
+        } else if (places.isFavorite(st.destination)) {
+            // Un favorito es una misión secundaria.
+            say("¡Misión secundaria completada!")
+        }
+        routeJob?.cancel()
+        _state.value = State.Arrived(st.destination)
+        endNavigationSideEffects()
+        arrivalJob?.cancel()
+        arrivalJob = scope.launch {
+            delay(15_000)
+            if (_state.value is State.Arrived) _state.value = State.Idle
+        }
+    }
+
+    private fun reroute(from: LatLon) {
+        val st = _state.value as? State.Navigating ?: return
+        lastRerouteAt = SystemClock.elapsedRealtime()
+        _state.value = st.copy(rerouting = true)
+        say("Recalculando.", interrupt = true)
+        routeJob?.cancel()
+        routeJob = scope.launch {
+            try {
+                val route = ValhallaRouter.route(from, st.destination.latLon, currentHeading())
+                val cur = _state.value as? State.Navigating ?: return@launch
+                resetTracking()
+                _state.value = State.Navigating(cur.destination, route, computeProgress(route, 0.0, 0), rerouting = false)
+                freshRaw()?.let { onRawLocation(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val cur = _state.value as? State.Navigating ?: return@launch
+                _state.value = cur.copy(rerouting = false)
+            }
+        }
+    }
+}

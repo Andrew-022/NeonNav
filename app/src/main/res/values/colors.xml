@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#FF4FAE</color>
+    <color name="hud_bg_solid">#14161A</color>
+    <color name="hud_card">#E6111317</color>
+    <color name="hud_stroke">#33FFFFFF</color>
+    <color name="ic_launcher_background">#1B1F24</color>
+</resources>

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.NeonNav" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/hud_bg_solid</item>
+    </style>
+
+    <!-- Paneles flotantes estilo HUD de videojuego -->
+    <style name="HudCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/hud_card_bg</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+        <item name="android:elevation">6dp</item>
+    </style>
+
+    <style name="HudBig">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">32sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:shadowColor">#AA000000</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">4</item>
+    </style>
+
+    <style name="HudTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="HudText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">#DDFFFFFF</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <!--
+        Fichas de Google (Places UI Kit) con los colores del HUD: fondo transparente (se ve el de la
+        tarjeta o el de la hoja), textos en blanco y el color de acento de cada estilo del mapa.
+        La atribución a Google la pinta el propio UI Kit y no se toca.
+    -->
+    <style name="NeonPlaces" parent="PlacesMaterialTheme">
+        <item name="cardViewStyle">@style/NeonPlacesCard</item>
+        <item name="placesColorSurface">@android:color/transparent</item>
+        <item name="placesColorOnSurface">#FFFFFF</item>
+        <item name="placesColorOnSurfaceVariant">#B3FFFFFF</item>
+        <item name="placesColorOutlineDecorative">#33FFFFFF</item>
+        <item name="placesColorButtonBorder">#66FFFFFF</item>
+        <item name="placesColorSecondaryContainer">#26FFFFFF</item>
+        <item name="placesColorOnSecondaryContainer">#FFFFFF</item>
+        <item name="placesColorNeutralContainer">#1AFFFFFF</item>
+        <item name="placesColorOnNeutralContainer">#FFFFFF</item>
+        <item name="placesColorOnNeutralContainerVariant">#B3FFFFFF</item>
+        <item name="placesColorPositive">#5BE38F</item>
+        <item name="placesColorNegative">#FF7A7A</item>
+        <item name="placesColorStarRating">#FFC94A</item>
+        <item name="placesCornerRadius">14dp</item>
+        <item name="placesCornerRadiusCard">14dp</item>
+        <item name="placesCornerRadiusThumbnail">12dp</item>
+        <item name="placesCornerRadiusButton">12dp</item>
+        <item name="placesColorPrimary">#F575B6</item>
+    </style>
+
+    <!-- GTA VI y GTA VI Noche -->
+    <style name="NeonPlaces.Pink" />
+
+    <!-- GTA V (un poco más claro que su morado, para que se lea sobre fondo oscuro) -->
+    <style name="NeonPlaces.Purple">
+        <item name="placesColorPrimary">#B57CFF</item>
+    </style>
+
+    <!-- Vice '86 -->
+    <style name="NeonPlaces.Cyan">
+        <item name="placesColorPrimary">#2EE6FF</item>
+    </style>
+
+    <!-- Las tarjetas internas del UI Kit, sin su fondo gris: se ve el de la tarjeta del HUD. -->
+    <style name="NeonPlacesCard" parent="CardView">
+        <item name="cardBackgroundColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Botones secundarios de la ficha de un sitio (Llamar, Web, Reseñas) -->
+    <style name="PlaceAction" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="strokeColor">#55FFFFFF</item>
+    </style>
+
+    <!-- Botones de tipo de sitio bajo el buscador (Comida, Gasolineras…) -->
+    <style name="PlaceChip" parent="Widget.Material3.Button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="cornerRadius">20dp</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">#33FFFFFF</item>
+        <item name="android:elevation">4dp</item>
+    </style>
+
+    <!-- Misiones -->
+    <style name="MissionKicker">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:text">@string/mission_kicker</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.18</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:shadowColor">#CC000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">3</item>
+    </style>
+
+    <style name="MissionTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">27sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:shadowColor">#DD000000</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">5</item>
+    </style>
+
+    <style name="MissionLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">18dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">#99FFFFFF</item>
+    </style>
+
+    <style name="MissionInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="boxStrokeColor">@color/accent</item>
+        <item name="hintTextColor">@color/accent</item>
+    </style>
+
+    <style name="HudButton">
+        <item name="android:layout_width">52dp</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:padding">13dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/hud_round_bg</item>
+        <item name="android:elevation">6dp</item>
+        <item name="tint">#FFFFFF</item>
+    </style>
+</resources>

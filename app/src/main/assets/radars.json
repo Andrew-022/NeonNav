@@ -1,0 +1,218 @@
+{
+ "comment": "Radares fijos y de tramo de Gran Canaria. \"dirs\": rumbo (grados) de la marcha que vigila cada uno; dos rumbos = los dos sentidos. \"by\": DGT = lista oficial de la DGT; OSM = no está en esa lista (de ayuntamientos), sacado de OpenStreetMap. Posiciones y sentidos: OpenStreetMap. Límite: el del radar en OpenStreetMap; si no coincide con el de la carretera, el menor.",
+ "updated": "2026-12-13",
+ "sources": [
+  "DGT, informe de cinemómetros (actualizado el 03/08/2026)",
+  "© colaboradores de OpenStreetMap (ODbL)"
+ ],
+ "radars": [
+  {
+   "id": "osm-2135518855",
+   "lat": 28.0312306,
+   "lon": -15.4007576,
+   "kind": "fixed",
+   "limit": 100,
+   "dirs": [
+    308
+   ],
+   "label": "GC-1 · km 5,35",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-992006790",
+   "lat": 27.9516759,
+   "lon": -15.3875068,
+   "kind": "fixed",
+   "limit": 100,
+   "dirs": [
+    171
+   ],
+   "label": "GC-1 · km 15,1",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-992003559",
+   "lat": 27.9490718,
+   "lon": -15.3871359,
+   "kind": "fixed",
+   "limit": 100,
+   "dirs": [
+    10
+   ],
+   "label": "GC-1 · km 15,3",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-2138989751",
+   "lat": 27.7750335,
+   "lon": -15.5502138,
+   "kind": "fixed",
+   "limit": 100,
+   "dirs": [
+    251
+   ],
+   "label": "GC-1 · km 42,2",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-2138997782",
+   "lat": 27.7702008,
+   "lon": -15.6745892,
+   "kind": "fixed",
+   "limit": 100,
+   "dirs": [
+    173
+   ],
+   "label": "GC-1 · km 56,7",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-276251906",
+   "lat": 28.0472448,
+   "lon": -15.4238825,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    99
+   ],
+   "label": "GC-3 · km 1,5",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-2378266344",
+   "lat": 28.063681,
+   "lon": -15.437719,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    40
+   ],
+   "label": "GC-3 · km 4,7",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-13624860810",
+   "lat": 28.1202545,
+   "lon": -15.5148469,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    9
+   ],
+   "label": "GC-20 · km 2,7",
+   "by": "DGT"
+  },
+  {
+   "id": "osm-12427371515",
+   "lat": 28.1140731,
+   "lon": -15.4418226,
+   "kind": "section_start",
+   "limit": 80,
+   "dirs": [
+    193
+   ],
+   "label": "GC-23 · km 1,4",
+   "by": "DGT",
+   "section": "gc23",
+   "length": 2591
+  },
+  {
+   "id": "osm-12427379114",
+   "lat": 28.0920674,
+   "lon": -15.4477546,
+   "kind": "section_end",
+   "limit": 80,
+   "dirs": [
+    193
+   ],
+   "label": "GC-23 · km 4,0",
+   "by": "DGT",
+   "section": "gc23"
+  },
+  {
+   "id": "osm-2138976851",
+   "lat": 28.0793648,
+   "lon": -15.4160647,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    171
+   ],
+   "label": "Avenida Marítima · hacia el sur",
+   "by": "OSM"
+  },
+  {
+   "id": "osm-1107790088",
+   "lat": 28.0956185,
+   "lon": -15.4122905,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    191
+   ],
+   "label": "Avenida Marítima · hacia el sur",
+   "by": "OSM"
+  },
+  {
+   "id": "osm-2138979782",
+   "lat": 28.1251228,
+   "lon": -15.4272174,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    148
+   ],
+   "label": "Avenida Marítima · hacia el sur",
+   "by": "OSM"
+  },
+  {
+   "id": "osm-2138976870",
+   "lat": 28.0865321,
+   "lon": -15.4161314,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    10
+   ],
+   "label": "Avenida Marítima · hacia el norte",
+   "by": "OSM"
+  },
+  {
+   "id": "osm-2173326716",
+   "lat": 28.1149921,
+   "lon": -15.418021,
+   "kind": "fixed",
+   "limit": 80,
+   "dirs": [
+    327
+   ],
+   "label": "Avenida Marítima · hacia el norte",
+   "by": "OSM"
+  },
+  {
+   "id": "osm-2378266352",
+   "lat": 28.1163632,
+   "lon": -15.5100367,
+   "kind": "fixed",
+   "limit": 30,
+   "dirs": [
+    179
+   ],
+   "label": "GC-302 · Arucas",
+   "by": "OSM"
+  },
+  {
+   "id": "osm-13586641836",
+   "lat": 28.0363022,
+   "lon": -15.4881962,
+   "kind": "fixed",
+   "limit": 40,
+   "dirs": [
+    230,
+    48
+   ],
+   "label": "GC-15 · San José de Las Vegas",
+   "by": "OSM"
+  }
+ ]
+}

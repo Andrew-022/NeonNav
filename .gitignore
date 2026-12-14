@@ -1,0 +1,20 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+app/build/
+local.properties
+*.iml
+captures/
+
+# Compilados
+*.apk
+*.aab
+
+# Firmas y ajustes locales
+*.jks
+*.keystore
+.claude/settings.local.json
+
+# Misiones que trae la app: son personales y se quedan en local
+app/src/main/assets/missions/
