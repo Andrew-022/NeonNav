@@ -17,6 +17,8 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 
 - **Navegación paso a paso**, con voz en español. Sigue guiando con la pantalla apagada o con otra
   app delante.
+- **El destino y el norte en el borde**: si el destino no cabe en pantalla, un punto en el borde
+  dice hacia dónde está; una **N** marca siempre el norte.
 - **Búsqueda como en Google Maps**: por tipo (comida, cafeterías, gasolineras, farmacias…) o por
   nombre, en lo que se ve en pantalla. Salen todos en el mapa y en una lista, del más cercano al
   más lejano.
