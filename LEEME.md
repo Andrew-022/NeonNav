@@ -50,8 +50,12 @@ Incluye cuatro estilos y un modo automático, que cambias con el botón de capas
 
 ## 1. Instalar en el móvil
 
-El instalable es **`NeonNav.apk`**, en la carpeta del proyecto. Si lo compilas tú, sale como
-`app\build\outputs\apk\release\app-release.apk` (sección 6).
+**Para usarla en el coche, instálala desde Google Play** (pruebas internas, sección 9): en un coche
+de verdad, Android Auto solo la enseña si viene de ahí. Si ya la tienes de Google Play, no le
+instales encima el APK: lleva otra firma y Android no lo deja.
+
+Para instalarla a mano, el instalable es **`NeonNav.apk`**, en la carpeta del proyecto. Si lo
+compilas tú, sale como `app\build\outputs\apk\release\app-release.apk` (sección 6).
 
 **Opción A: sin cables**
 1. Pasa `NeonNav.apk` al móvil (por Google Drive, por correo o con el cable USB como archivo).
@@ -69,6 +73,9 @@ El instalable es **`NeonNav.apk`**, en la carpeta del proyecto. Si lo compilas t
 
 ## 2. Activarlo en Android Auto
 
+Si la instalaste desde Google Play (sección 9), sale en el menú de apps del coche y no hace falta
+nada más. Lo que sigue es para la que se instala a mano.
+
 Android Auto solo deja funcionar NeonNav en el coche si activas sus *Fuentes desconocidas*:
 
 1. En el móvil, abre los ajustes de **Android Auto**: *Ajustes → Dispositivos conectados →
@@ -80,7 +87,8 @@ Android Auto solo deja funcionar NeonNav en el coche si activas sus *Fuentes des
 
 **En el coche, NeonNav no sale en el menú de apps.** Android Auto solo pone en ese menú las apps
 de navegación como NeonNav si se instalaron desde Google Play, y *Fuentes desconocidas* no cambia
-eso. En la pantalla de coche del PC (sección 8) sí sale, porque ahí Android Auto no lo comprueba.
+eso (para eso está la sección 9). En la pantalla de coche del PC (sección 8) sí sale, porque ahí
+Android Auto no lo comprueba.
 
 Lo que sí hace Android Auto es abrir sola, al conectar, la última app de navegación que usaste:
 
@@ -195,9 +203,11 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   - **Color** del círculo.
 - **Editar**, en la ficha, cambia todo eso. **Borrar misión** la quita con sus fotos. Si cierras
   el editor sin guardar, te avisa antes de perder los cambios.
-- La app puede traer misiones de serie en `app/src/main/assets/missions/seed.json`: las añade la
-  primera vez que se abre, y si borras una, no vuelve. Esa carpeta no se sube a GitHub, así que
-  una copia descargada de allí empieza sin misiones.
+- La versión de pruebas (NeonNav dev, sección 9) puede traer misiones de serie en
+  `app/src/debug/assets/missions/seed.json`: las añade la primera vez que se abre, y si borras una,
+  no vuelve. Esa carpeta no se sube a GitHub ni va en la versión de Google Play, así que una copia
+  descargada de GitHub empieza sin misiones. A la de Google Play se le pasan con los datos
+  (sección 9).
 
 **Misiones secundarias (tus sitios favoritos)**
 - Toca la **estrella** de un sitio, en su ficha (arriba, junto a la X) o en el panel de la ruta, y
@@ -396,8 +406,10 @@ Si `gradlew` se queja de Java, usa el que trae Android Studio (las pruebas autom
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 ```
 
-El APK queda en `app\build\outputs\apk\release\app-release.apk`. También puedes abrir la carpeta
-del proyecto en Android Studio y darle a ▶ con el móvil conectado.
+El APK queda en `app\build\outputs\apk\release\app-release.apk`. Para Google Play se compila
+`.\gradlew.bat bundleRelease` (sección 9). También puedes abrir la carpeta del proyecto en Android
+Studio y darle a ▶ con el móvil conectado: instala la versión de pruebas, que es otra app,
+**NeonNav dev**, con sus propios datos (no toca la de Google Play).
 
 Para ver si el mapa va fluido: la versión de pruebas (la que instala ▶ en Android Studio, o
 `.\gradlew.bat installDebug`) escribe cada 2 segundos los fotogramas por segundo del mapa del
@@ -413,8 +425,9 @@ de 16 ms). La versión normal (`assembleRelease`) no escribe nada.
 **En GitHub** (`NeonNav`):
 - Está todo el código, los estilos, los iconos y las pruebas. Para compilarlo en otro PC, descárgalo
   (`git clone`), pon la clave en `local.properties` (sección 7) y compila como arriba.
-- **No se suben** (están en `.gitignore`): `local.properties`, los APK, lo compilado (`build/`) y las
-  misiones que trae la app (`app/src/main/assets/missions/`).
+- **No se suben** (están en `.gitignore`): `local.properties`, los APK y los `.aab`, lo compilado
+  (`build/`) y las misiones que trae la versión de pruebas (`app/src/debug/assets/missions/`). La
+  clave de subida a Google Play ni siquiera está en la carpeta del proyecto (sección 9).
 - Para subir cambios: `git add -A`, `git commit -m "qué cambia"` y `git push`.
 
 ## 7. Fichas de Google (opcional)
@@ -429,8 +442,14 @@ mapa. Sin clave todo sigue como siempre.
    facturación vinculada, activa **Places API (New)** y **Places UI Kit** (APIs y servicios →
    Biblioteca).
 2. Crea una clave (Credenciales → Crear credenciales → Clave de API) y restríngela:
-   - **Apps para Android**: paquete `com.neonnav` y la huella SHA-1 del certificado con el que se
-     firma NeonNav. Mírala con:
+   - **Apps para Android**: el paquete y la huella SHA-1 de la firma de cada NeonNav que uses:
+     - la de Google Play: `com.neonnav` con la huella de *Play Console → Firma de aplicaciones →
+       Clave de firma de la app* (si salen varias, todas);
+     - NeonNav dev, la versión de pruebas: `com.neonnav.dev` con la huella de la clave de pruebas
+       de tu PC;
+     - la que se instala a mano: `com.neonnav` con esa misma huella de la clave de pruebas.
+
+     La huella de la clave de pruebas se mira con:
      ```powershell
      & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android
      ```
@@ -492,17 +511,18 @@ Por defecto la pantalla es de 1280×720. Con `android-auto-pc.cmd 1080p`, `wide`
 se prueban otros tamaños. Para terminar, cierra la ventana del coche. Si no conecta, repite
 el paso 3.
 
-Aquí NeonNav sí sale en el menú de apps, aunque en el coche no (ver sección 2). Por eso esta
-pantalla sirve para recuperarla en el coche: tócala una vez y cierra la ventana.
+Aquí sale en el menú de apps cualquier NeonNav, también NeonNav dev; en el coche, solo la de
+Google Play (ver sección 2). Si la tienes instalada a mano, esta pantalla sirve para recuperarla en
+el coche: tócala una vez y cierra la ventana.
 
-**Posición simulada (solo la versión de pruebas).** Para probar la navegación o hacer capturas
-sin salir de casa, el PC le dice a NeonNav dónde está. Mientras tanto NeonNav no escucha el GPS
-del móvil:
+**Posición simulada (solo NeonNav dev, la versión de pruebas).** Para probar la navegación o hacer
+capturas sin salir de casa, el PC le dice a NeonNav dónde está. Mientras tanto NeonNav no escucha
+el GPS del móvil:
 
 ```powershell
 $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
-& $adb shell am broadcast -n com.neonnav/.debug.SimLocationReceiver --ed lat 28.1306 --ed lon -15.4299 --ef speed 15 --ef bearing 180
-& $adb shell am broadcast -n com.neonnav/.debug.SimLocationReceiver --ez stop true
+& $adb shell am broadcast -n com.neonnav.dev/com.neonnav.debug.SimLocationReceiver --ed lat 28.1306 --ed lon -15.4299 --ef speed 15 --ef bearing 180
+& $adb shell am broadcast -n com.neonnav.dev/com.neonnav.debug.SimLocationReceiver --ez stop true
 ```
 
 La primera pone NeonNav en la Avenida Marítima de Las Palmas, a 15 m/s (54 km/h) hacia el sur;
@@ -511,7 +531,70 @@ siguiente. La segunda vuelve al GPS de verdad, igual que cerrar NeonNav del todo
 adb: las demás apps del móvil no pueden mandarla. La captura del radar y las del coche del README
 se hicieron así, con NeonNav abierta.
 
-## 9. Ideas para más adelante
+## 9. Instalarla desde Google Play (pruebas internas)
+
+En un coche de verdad, Android Auto solo enseña NeonNav si se instaló desde Google Play. Las
+**pruebas internas** de Google Play lo permiten sin publicarla: solo la ven las cuentas de Google
+que apuntes (hasta 100), no pasa la revisión de Android Auto y llega al móvil en minutos. Hace falta
+una cuenta de desarrollador de Google Play (personal; 25 US$, un solo pago).
+
+**La clave de subida.** Google Play solo acepta NeonNav firmada con tu clave de subida, que está
+fuera del proyecto, en `C:\Users\<tú>\.android\neonnav\`: `subida.jks` y, al lado, su contraseña
+en `subida.properties`. Guarda una copia de esa carpeta fuera del PC y no la subas a ningún sitio.
+Si se pierde, Google deja cambiarla desde *Play Console → Firma de aplicaciones*, pero tarda. En
+otro PC, copia la carpeta al mismo sitio, o escribe en `local.properties` una línea
+`NEONNAV_UPLOAD_KEY=` con la ruta de `subida.properties`. Sin la clave, la versión normal se firma
+con la de pruebas, como antes, y Google Play no la acepta.
+
+**El archivo para subir.** Haz commit de los cambios y compila:
+
+```powershell
+.\gradlew.bat bundleRelease
+```
+
+Sale en `app\build\outputs\bundle\release\app-release.aab`. Su número de versión es el número de
+commits: cada commit lleva uno más alto, como pide Google Play. Dos archivos del mismo commit
+llevan el mismo número, y Google Play no acepta el segundo.
+
+**Subirlo, en Play Console.** La primera vez:
+
+1. *Crear aplicación*: NeonNav, español (España), aplicación, gratuita.
+2. *Pruebas internas → Testers*: crea una lista con la cuenta de Google del móvil.
+3. *Pruebas internas → Crear nueva versión*: deja que Google gestione la clave de firma de la app,
+   sube el `.aab` y lánzala.
+4. *Configuración avanzada → Factores de forma → Añadir factor de forma → Android Auto*.
+5. *Testers → Copiar enlace*. Ábrelo en el móvil, acepta ser tester e instálala desde Google Play.
+   La primera vez, el enlace puede tardar unas horas en funcionar.
+6. Añade a tu clave de Google la huella de la firma de Google Play (sección 7). Sin ella, las fichas
+   y la búsqueda de Google no funcionan en esta versión.
+
+Las siguientes veces basta con el paso 3: la versión nueva le llega al móvil como una
+actualización de Google Play.
+
+**NeonNav dev.** La versión de pruebas (▶ en Android Studio, o `.\gradlew.bat installDebug`) es
+otra app, `com.neonnav.dev`, con sus propios datos: convive con la de Google Play sin tocarla. Solo
+ella lleva las misiones de `seed.json` (sección 3) y acepta la posición simulada (sección 8).
+
+**Pasar los datos de una NeonNav a otra** (casa, coche aparcado, favoritos, misiones con sus fotos
+y ajustes). Al arrancar, NeonNav copia lo que encuentre en la carpeta
+`Android/data/<paquete>/files/importar` del móvil y luego la borra. Esa carpeta lleva dentro
+`shared_prefs` (`missions.xml`, `places.xml` y `settings.xml`) y `files/missions` (las fotos), como
+la carpeta de datos de la app, y lo que trae sustituye a lo que hubiera. Con la carpeta `importar`
+en el PC y la de Google Play abierta una vez antes (así existe su carpeta):
+
+```powershell
+$adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+& $adb push importar /sdcard/Android/data/com.neonnav/files/
+& $adb shell am force-stop com.neonnav
+```
+
+Al volver a abrirla, ya tiene los datos. Solo se pueden sacar los datos de una versión de pruebas,
+con `adb exec-out run-as <paquete> tar -cf - shared_prefs files/missions` desde `cmd` (PowerShell
+estropea el archivo). La NeonNav instalada a mano no es de pruebas: para sacar los suyos antes de
+desinstalarla, se le instala encima una versión de pruebas de `com.neonnav` de antes de que
+existiera NeonNav dev, que tiene su misma firma y conserva sus datos.
+
+## 10. Ideas para más adelante
 
 - **Tráfico en tiempo real**: se puede cambiar el cálculo de rutas a Mapbox. Tiene un nivel
   gratuito, pero pide crear una cuenta y una clave.
