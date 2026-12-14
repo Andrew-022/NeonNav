@@ -9,7 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
-import androidx.core.graphics.ColorUtils
 import com.neonnav.geo.Geo
 import com.neonnav.model.Bounds
 import com.neonnav.model.Destination
@@ -197,8 +196,6 @@ class MapController(
         this.theme = theme
         style = null
         edgeDot.setColors(theme.color("dest"), theme.colorOrNull("dest_stroke") ?: android.graphics.Color.TRANSPARENT)
-        // La N, del color de las tarjetas y los botones redondos de cada estilo.
-        northBadge.setColors(ColorUtils.setAlphaComponent(theme.color("card"), 0xEB), android.graphics.Color.WHITE, android.graphics.Color.WHITE)
         map.setStyle(Style.Builder().fromJson(MapThemes.styleJson(context, theme))) { loaded ->
             if (destroyed || themeId != theme.id) return@setStyle
             loaded.addImage("player-arrow", MapIcons.playerArrow(context, theme))

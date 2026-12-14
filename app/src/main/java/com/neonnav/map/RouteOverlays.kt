@@ -37,10 +37,12 @@ object RouteOverlays {
     /** Distancia en pantalla a la que se mira la línea recta hacia el destino para sacar su dirección. */
     const val EDGE_PROBE_DP = 40f
 
-    /** La N del norte en el borde: radio (con su aro), grosor del aro y alto de la letra. */
-    const val NORTH_RADIUS_DP = 12f
-    const val NORTH_RING_DP = 2f
-    const val NORTH_TEXT_DP = 14f
+    /**
+     * La N del norte en el borde: radio (el del punto del destino con su aro, como en el minimapa
+     * del juego, donde miden lo mismo) y tamaño de la letra (su alto es el 40 % del círculo).
+     */
+    const val NORTH_RADIUS_DP = EDGE_DOT_RADIUS_DP + EDGE_DOT_RING_DP
+    const val NORTH_TEXT_DP = 13f
 
     private const val METERS_PER_DEG_LAT = 111_320.0
 
