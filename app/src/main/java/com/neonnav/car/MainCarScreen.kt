@@ -151,8 +151,7 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
         CarNav.titledAction("Buscar", { screenManager.push(SearchCarScreen(carContext, null)) }, carContext, R.drawable.ic_search)
 
     private fun themeAction(): Action = CarNav.iconAction(carContext, R.drawable.ic_layers) {
-        val theme = NavEngine.cycleTheme()
-        CarToast.makeText(carContext, "Estilo: ${theme.name}", CarToast.LENGTH_SHORT).show()
+        CarToast.makeText(carContext, "Estilo: ${NavEngine.cycleTheme()}", CarToast.LENGTH_SHORT).show()
     }
 
     private fun muteAction(): Action {
