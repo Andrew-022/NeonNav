@@ -12,20 +12,20 @@ import kotlin.math.ceil
 
 /**
  * La N del norte, pegada al borde del mapa hacia donde queda el norte (como el punto del destino).
- * Es un dibujo propio: un círculo del color de las tarjetas del estilo, con aro y letra blancos, y
- * la letra siempre derecha. No se puede tocar: los toques pasan al mapa.
+ * Como en el minimapa de GTA VI: un círculo negro sin aro, del tamaño del punto del destino, con la
+ * N blanca en negrita y siempre derecha. Es un dibujo propio (un círculo y la letra de la fuente del
+ * sistema). No se puede tocar: los toques pasan al mapa.
  */
 @SuppressLint("ViewConstructor")
 class NorthBadgeView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val radius = RouteOverlays.NORTH_RADIUS_DP * density
-    private val ringWidth = RouteOverlays.NORTH_RING_DP * density
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = ringWidth
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.BLACK
     }
     private val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
         textAlign = Paint.Align.CENTER
         textSize = RouteOverlays.NORTH_TEXT_DP * density
         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -44,14 +44,6 @@ class NorthBadgeView(context: Context) : View(context) {
         contentDescription = "Norte"
         isClickable = false
         isFocusable = false
-        setColors(Color.DKGRAY, Color.WHITE, Color.WHITE)
-    }
-
-    fun setColors(fillColor: Int, ringColor: Int, letterColor: Int) {
-        fill.color = fillColor
-        ring.color = ringColor
-        letter.color = letterColor
-        invalidate()
     }
 
     /** Coloca el centro de la N en (x, y), en píxeles del mapa. */
@@ -64,8 +56,6 @@ class NorthBadgeView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
         canvas.drawCircle(cx, cy, radius, fill)
-        // El aro va por dentro del círculo, así la N no pasa de [radius].
-        canvas.drawCircle(cx, cy, radius - ringWidth / 2f, ring)
         canvas.drawText("N", cx, cy + letterDrop, letter)
     }
 }
