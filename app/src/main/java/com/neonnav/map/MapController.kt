@@ -4,9 +4,11 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.RectF
+import android.os.SystemClock
 import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import com.neonnav.geo.Geo
@@ -27,6 +29,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.LineLayer
@@ -63,6 +66,8 @@ class MapController(
     private var shownLat = Double.NaN
     private var shownLon = Double.NaN
     private var shownBearing = 0.0
+    // Si la flecha va (o está yendo) a una posición pegada a la ruta.
+    private var shownOnRoute = false
 
     // Lo último que se mandó a la capa de la flecha. Cada envío hace que MapLibre rehaga esa capa
     // y recoloque los nombres e iconos del mapa, así que solo se manda si algo ha cambiado (en
@@ -76,6 +81,7 @@ class MapController(
     var fitInsetEnd = 0
     private var zoomOffset = 0.0
     private var smoothZoom = Double.NaN
+    private var smoothZoomAt = 0L
     private var drawnRoute: Route? = null
     private var drawnSegment = -1
     private var fittedRoute: Route? = null
@@ -135,6 +141,8 @@ class MapController(
     private var areaOutline: Outline? = null
 
     init {
+        // Para no gastar batería pintando más fotogramas de los que se ven (ver FollowPacing).
+        (view as? MapView)?.setMaximumFps(FollowPacing.maxFps(isCar))
         map.uiSettings.isCompassEnabled = false
         map.uiSettings.isLogoEnabled = false
         map.uiSettings.isAttributionEnabled = !isCar
@@ -301,10 +309,22 @@ class MapController(
         requestOverlays()
     }
 
-    /** Nueva posición GPS: se anima suavemente la flecha (y la cámara si está siguiendo). */
+    /**
+     * Nueva posición GPS: se anima suavemente la flecha (y la cámara si está siguiendo), a un paso cada
+     * FollowPacing.stepMs como mucho. Si estás parado y solo es el baile del GPS, no se mueve nada; pero
+     * al empezar o acabar una ruta sí, para que la flecha se pegue a la línea o se suelte de ella.
+     */
     fun onLocation(loc: NavEngine.UserLocation) {
         if (destroyed) return
         lastLocation = loc
+        if (!shownLat.isNaN() && loc.onRoute == shownOnRoute &&
+            FollowPacing.isJitter(
+                loc.speed, Geo.distance(shownLat, shownLon, loc.lat, loc.lon), loc.accuracy, shownBearing, loc.bearing,
+            )
+        ) {
+            return
+        }
+        shownOnRoute = loc.onRoute
         animator?.cancel()
         if (shownLat.isNaN() || Geo.distance(shownLat, shownLon, loc.lat, loc.lon) > 300.0) {
             shownLat = loc.lat
@@ -318,12 +338,18 @@ class MapController(
         val fromLat = shownLat
         val fromLon = shownLon
         val fromBearing = shownBearing
+        val stepMs = FollowPacing.stepMs(isCar)
+        var steppedAt = 0L
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 950
             interpolator = LinearInterpolator()
             addUpdateListener { a ->
                 if (destroyed) return@addUpdateListener
                 val t = (a.animatedValue as Float).toDouble()
+                // Los fotogramas de en medio que sobran se saltan; el último no, para acabar donde dice el GPS.
+                val now = AnimationUtils.currentAnimationTimeMillis()
+                if (t < 1.0 && now - steppedAt < stepMs) return@addUpdateListener
+                steppedAt = now
                 shownLat = fromLat + (loc.lat - fromLat) * t
                 shownLon = fromLon + (loc.lon - fromLon) * t
                 shownBearing = Geo.lerpAngle(fromBearing, loc.bearing, t)
@@ -412,7 +438,9 @@ class MapController(
             16.3
         }
         val targetZoom = baseZoom + zoomOffset
-        smoothZoom = if (smoothZoom.isNaN() || animated) targetZoom else smoothZoom + (targetZoom - smoothZoom) * 0.04
+        val now = SystemClock.uptimeMillis()
+        smoothZoom = if (smoothZoom.isNaN() || animated) targetZoom else FollowPacing.easeZoom(smoothZoom, targetZoom, now - smoothZoomAt)
+        smoothZoomAt = now
         val h = view.height.toDouble()
         val usable = (h - padding[1] - padding[3]).coerceAtLeast(1.0)
         // Empujamos la flecha hacia abajo para ver más carretera por delante.

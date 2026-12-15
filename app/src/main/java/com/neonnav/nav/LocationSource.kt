@@ -11,11 +11,15 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
-/** GPS del móvil (proveedor "fused" de Google Play Services), una posición por segundo. */
+/**
+ * GPS del móvil (proveedor "fused" de Google Play Services), una posición por segundo. Solo mientras se
+ * ve un mapa (la app en pantalla o el coche conectado) o se navega: NavEngine.acquireLocation.
+ */
 class LocationSource(context: Context, private val onLocation: (Location) -> Unit) {
     private val client = LocationServices.getFusedLocationProviderClient(context.applicationContext)
+    // Tampoco más de una por segundo si otra app pide el GPS más a menudo: cada posición mueve la flecha.
     private val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
-        .setMinUpdateIntervalMillis(500L)
+        .setMinUpdateIntervalMillis(1000L)
         .build()
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {

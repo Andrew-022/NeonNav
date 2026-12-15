@@ -394,24 +394,31 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
+    // El GPS, solo mientras la app está delante (desde Android 10, con la pantalla dividida también lo
+    // está): si se abre con el móvil bloqueado y se queda detrás de la pantalla de bloqueo, arrancada pero
+    // sin verse, no lo usa. Al navegar, NavEngine lo sigue usando igualmente.
+    private val gpsWhileResumed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
     override fun onStart() {
         super.onStart()
         b.mapView.onStart()
-        NavEngine.acquireLocation("phone")
+        if (!gpsWhileResumed) NavEngine.acquireLocation("phone")
     }
 
     override fun onResume() {
         super.onResume()
         b.mapView.onResume()
+        if (gpsWhileResumed) NavEngine.acquireLocation("phone")
     }
 
     override fun onPause() {
+        if (gpsWhileResumed) NavEngine.releaseLocation("phone")
         b.mapView.onPause()
         super.onPause()
     }
 
     override fun onStop() {
-        NavEngine.releaseLocation("phone")
+        if (!gpsWhileResumed) NavEngine.releaseLocation("phone")
         b.mapView.onStop()
         super.onStop()
     }

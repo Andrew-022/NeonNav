@@ -96,6 +96,8 @@ class CarSurfaceSimActivity : ComponentActivity() {
         val options = MapLibreMapOptions.createFromAttributes(pres.context)
             .textureMode(true).compassEnabled(false).logoEnabled(false).attributionEnabled(false)
         val mv = MapView(pres.context, options)
+        // Como en el coche: los fotogramas por segundo, en logcat (NeonNavFps, "coche").
+        com.neonnav.map.FrameStats.attach(this, mv, "coche")
         val hb = HealthBarsView(pres.context).apply { isVisible = false }
         val root = FrameLayout(pres.context).apply {
             addView(mv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

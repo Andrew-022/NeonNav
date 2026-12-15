@@ -298,6 +298,15 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - Durante el guiado: **Salir**, silenciar la voz y cambiar el estilo.
 - Lo que hagas en el móvil se ve en el coche, y al revés: es la misma navegación.
 
+**Batería**
+- El GPS solo se usa con NeonNav en pantalla, con el coche conectado o mientras navegas. Con la
+  app en segundo plano o detrás de la pantalla de bloqueo, no.
+- Parado, el mapa no se vuelve a pintar: el baile del GPS (unos metros, o algo más dentro de
+  casa) no mueve la flecha.
+- En marcha, la flecha da 60 pasos por segundo en el móvil y 30 en el coche (Android Auto manda
+  la pantalla del coche como vídeo, a unas 30 imágenes por segundo). El mapa no pinta más de 60
+  imágenes por segundo en el móvil ni de 40 en el coche; antes llegaba a 90-130.
+
 ## 4. Limitaciones
 
 - **En el coche no está en el menú de apps de Android Auto.** Se abre sola si es la última app de
