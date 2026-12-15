@@ -260,7 +260,7 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   | Vice '86              | Círculo oscuro con aro y dibujo en cian                          |
 
 **Radares**
-- En el mapa salen los **radares fijos y de tramo de toda España**: 2.063 fijos y 329 tramos.
+- En el mapa salen los **radares fijos y de tramo de toda España**: 2.062 fijos y 329 tramos.
   Cada uno lleva una señal con su límite (si no se sabe, sale solo la cámara). Se ven incluso con
   toda una isla en pantalla, también navegando.
 - En Canarias:
@@ -308,7 +308,10 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - La lista se lee al abrir la app, en segundo plano: los radares salen en el mapa un momento
   después que él.
 - Para añadir o quitar uno, edita `app/src/main/assets/radars.json` (un radar por línea) y vuelve
-  a compilar (sección 6).
+  a compilar (sección 6). Fuera de Gran Canaria, ese cambio se pierde la próxima vez que se
+  actualice la lista con los programas de `tools/radares`.
+- Para **actualizar la lista** cuando la DGT cambie radares: los programas que la montan y los
+  pasos están en `tools/radares/LEEME.md`.
 - Avisar de radares con una lista, como hace NeonNav, es legal en España. Lo que está prohibido
   son los detectores y los inhibidores.
 
