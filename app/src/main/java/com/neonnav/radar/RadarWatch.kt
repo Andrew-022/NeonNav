@@ -3,6 +3,7 @@ package com.neonnav.radar
 import com.neonnav.geo.Geo
 import com.neonnav.model.LatLon
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -18,7 +19,8 @@ import kotlin.math.sin
  * - El aviso dura hasta pasarlo: cuando te alejas después de haber estado al lado, cuando queda
  *   detrás o cuando te desvías.
  * - El radar de tramo se avisa igual al llegar a su inicio. Desde ahí hasta su fin se lleva tu
- *   velocidad media, que es lo que mide.
+ *   velocidad media, que es lo que mide. Si en su fin empieza otro tramo en tu sentido, se sigue
+ *   con el nuevo sin pararse.
  *
  * No depende de Android: se prueba con viajes inventados (RadarWatchTest).
  */
@@ -79,9 +81,14 @@ class RadarWatch(private val radars: List<Radar>) {
         }
         if (speed < MIN_SPEED) return NONE
         val reach = reach(speed)
+        // Con los de toda España (miles), primero se descartan los que están lejos por la latitud o
+        // la longitud, que es casi gratis; la distancia de verdad solo se calcula para los cercanos.
+        val maxDLat = reach / METERS_PER_DEGREE + 0.001
+        val maxDLon = maxDLat / max(0.2, cos(Math.toRadians(lat)))
         var best: Radar? = null
         var bestD = Double.MAX_VALUE
         for (r in radars) {
+            if (abs(r.lat - lat) > maxDLat || abs(r.lon - lon) > maxDLon) continue
             if (r.kind == Radar.Kind.SECTION_END) continue
             val passed = passedAt[r.id]
             if (passed != null && nowMs - passed < COOLDOWN_MS) continue
@@ -110,10 +117,19 @@ class RadarWatch(private val radars: List<Radar>) {
     }
 
     private fun startSection(start: Radar, lat: Double, lon: Double, nowMs: Long): Update {
-        val end = radars.firstOrNull { it.kind == Radar.Kind.SECTION_END && it.section != null && it.section == start.section }
-        val r = Run(start, end, nowMs, lat, lon)
+        val r = Run(start, endOf(start), nowMs, lat, lon)
         run = r
         return Update(sectionWarning(r, null), null, null)
+    }
+
+    private fun endOf(start: Radar): Radar? =
+        radars.firstOrNull { it.kind == Radar.Kind.SECTION_END && it.section != null && it.section == start.section }
+
+    /** El inicio de otro tramo en el fin [end] de este y en tu sentido, si lo hay. */
+    private fun nextSection(end: Radar, heading: Double, nowMs: Long): Radar? = radars.firstOrNull { s ->
+        s.kind == Radar.Kind.SECTION_START && s.section != end.section &&
+            abs(s.lat - end.lat) < 0.001 && Geo.distance(end.lat, end.lon, s.lat, s.lon) <= CHAIN_NEAR &&
+            facing(s, heading) && passedAt[s.id].let { it == null || nowMs - it >= COOLDOWN_MS }
     }
 
     private fun inSection(r: Run, lat: Double, lon: Double, heading: Double, speed: Double, nowMs: Long): Update {
@@ -125,6 +141,7 @@ class RadarWatch(private val radars: List<Radar>) {
         val average = if (seconds >= 10.0 && r.meters >= 150.0) (r.meters / seconds * 3.6).roundToInt() else null
         val end = r.end
         var finished = r.meters > (r.start.length ?: DEFAULT_SECTION) + 1500.0 || seconds > MAX_SECTION_SECONDS
+        var passedEnd = false
         if (end != null) {
             val d = Geo.distance(lat, lon, end.lat, end.lon)
             r.closestEnd = min(r.closestEnd, d)
@@ -133,12 +150,25 @@ class RadarWatch(private val radars: List<Radar>) {
                 run = null
                 return NONE
             }
-            if (leaving(end, d, r.closestEnd, lat, lon, heading, speed) == Leave.PASSED) finished = true
+            if (leaving(end, d, r.closestEnd, lat, lon, heading, speed) == Leave.PASSED) {
+                finished = true
+                passedEnd = true
+            }
         }
         if (finished) {
             run = null
             end?.let { passedAt[it.id] = nowMs }
             val said = average?.let { "Fin del tramo, media de $it kilómetros por hora." } ?: "Fin del tramo."
+            // Tramos seguidos (el fin de uno es el inicio del siguiente): se lleva ya la media del
+            // nuevo, sin esperar a su aviso, que a mucha velocidad llegaría con el inicio ya pasado.
+            val next = if (passedEnd && end != null) nextSection(end, heading, nowMs) else null
+            if (next != null) {
+                passedAt[next.id] = nowMs
+                val n = Run(next, endOf(next), nowMs, lat, lon)
+                run = n
+                val limit = next.limit?.let { ", límite $it" } ?: ""
+                return Update(sectionWarning(n, null), Event.SectionEnd(r.start, average), "$said Empieza otro tramo$limit.")
+            }
             return Update(null, Event.SectionEnd(r.start, average), said)
         }
         val limit = r.start.limit
@@ -187,11 +217,17 @@ class RadarWatch(private val radars: List<Radar>) {
         /** A menos de esto (m) ya has pasado por su lado. */
         private const val PASS_NEAR = 60.0
 
+        /** Un tramo empieza donde acaba otro si su inicio está a menos de esto (m) del fin del otro. */
+        private const val CHAIN_NEAR = 80.0
+
         /** Un mismo radar no se repite en 5 minutos (el GPS a veces salta). */
         private const val COOLDOWN_MS = 300_000L
 
         /** Un salto más largo entre dos posiciones no cuenta para la media (GPS perdido). */
         private const val MAX_STEP = 500.0
+
+        /** Metros que hay en un grado de latitud (para descartar rápido los radares lejanos). */
+        private const val METERS_PER_DEGREE = 111_000.0
 
         private const val DEFAULT_SECTION = 3000.0
         private const val MAX_SECTION_SECONDS = 1800.0

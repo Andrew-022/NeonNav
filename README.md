@@ -30,8 +30,8 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 - **Misiones secundarias**: tus sitios favoritos, con una estrella en el mapa.
 - **Tu casa y tu coche aparcado**: al desconectar Android Auto, NeonNav apunta dónde has dejado el
   coche.
-- **Radares**: los 17 radares fijos de Gran Canaria en el mapa, con aviso por voz al acercarte en
-  el sentido que vigilan, y la velocidad media en el tramo de la GC-23.
+- **Radares**: los radares fijos y de tramo de toda España en el mapa, con aviso por voz al
+  acercarte en el sentido que vigilan, y tu velocidad media en los tramos.
 - **Android Auto**: el mismo mapa, las búsquedas y las misiones en la pantalla del coche. Con el
   estilo GTA V, debajo del mapa salen las barras de vida, blindaje y estamina, como en el radar del
   juego.
@@ -115,7 +115,7 @@ Hecho con Kotlin, [MapLibre Native](https://maplibre.org/) y la Android for Cars
 | Rutas | [Valhalla](https://github.com/valhalla/valhalla), en el servidor público de [FOSSGIS](https://www.fossgis.de/) |
 | Búsquedas | [Photon](https://photon.komoot.io/), de komoot |
 | Sitios y contornos | [Nominatim](https://nominatim.org/), de OpenStreetMap |
-| Radares | [DGT](https://www.dgt.es/) y OpenStreetMap |
+| Radares | [DGT](https://www.dgt.es/) (informe de cinemómetros y [Punto de Acceso Nacional](https://nap.dgt.es/)), OpenStreetMap y puntos kilométricos de [CartoCiudad](https://www.cartociudad.es/) (CC BY 4.0 ign.es) |
 | Fichas de Google (opcional) | Places UI Kit de Google, con tu clave |
 
 Son servicios públicos y gratuitos: úsalos con moderación. NeonNav respeta la

@@ -26,7 +26,8 @@ Está afinado y probado para **Gran Canaria**:
 - Dunas y playas en dorado.
 - Picos con su altura (Roque Nublo, Morro de la Agujereada…).
 - Ruta de prueba: Las Palmas → Faro de Maspalomas por la GC-1.
-- Sus 17 radares fijos, en el mapa y con aviso al acercarte (ver «Radares» en la sección 3).
+- Sus 17 radares fijos y de tramo, en el mapa y con aviso al acercarte. También están los del
+  resto de España (ver «Radares» en la sección 3).
 
 Incluye cuatro estilos y un modo automático, que cambias con el botón de capas (en este orden):
 
@@ -259,8 +260,16 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   | Vice '86              | Círculo oscuro con aro y dibujo en cian                          |
 
 **Radares**
-- En el mapa salen los **17 radares fijos de Gran Canaria**, cada uno con una señal con su límite
-  (30, 40, 80 o 100). Se ven incluso con toda la isla en pantalla, también navegando.
+- En el mapa salen los **radares fijos y de tramo de toda España**: 2.063 fijos y 329 tramos.
+  Cada uno lleva una señal con su límite (si no se sabe, sale solo la cámara). Se ven incluso con
+  toda una isla en pantalla, también navegando.
+- En Canarias:
+  - **Gran Canaria**: los 17 de siempre (GC-1, GC-3, GC-20, tramo de la GC-23, Avenida Marítima,
+    Arucas y San José de Las Vegas).
+  - **Lanzarote**: 8 fijos (LZ-2 junto al aeropuerto, LZ-30 y LZ-56) y los tramos de la LZ-67
+    (Timanfaya) y de la LZ-701.
+  - **Tenerife**: 15 fijos y los tramos de la TF-5 y de la TF-655.
+  - **Fuerteventura**: 3 fijos. **La Palma**: 5. En La Gomera y El Hierro no hay ninguno.
 - Al acercarte a uno **en el sentido que vigila**, unos 20 segundos antes (entre 250 y 900 m):
   - la voz dice, por ejemplo, «Radar a 500 metros, límite 100»;
   - arriba sale una tarjeta con la señal, la distancia y la carretera, que se quita al pasarlo
@@ -271,18 +280,35 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - Avisa aunque no lleves ruta, mientras el mapa esté en pantalla o NeonNav abierto en el coche.
   Con una ruta en marcha avisa también con el móvil bloqueado (solo con la voz).
   No avisa a menos de 15 km/h, ni por la otra calzada o una calle paralela.
-- **Tramo de la GC-23** (del km 1,4 al 4,0, 2,6 km, en un solo sentido): al entrar, la tarjeta
-  enseña tu **velocidad media** y lo que queda del tramo. Si la media pasa de 80, se pone en rojo y
-  la voz te avisa una vez. Al salir dice la media final.
+- **Tramos** (como el de la GC-23, del km 1,4 al 4,0, en un solo sentido): al entrar, la tarjeta
+  enseña tu **velocidad media** y lo que queda del tramo. Si la media pasa del límite, se pone en
+  rojo y la voz te avisa una vez. Al salir dice la media final. Si en el fin de un tramo empieza
+  otro, sigue con el nuevo: «Fin del tramo, media de 58 kilómetros por hora. Empieza otro tramo,
+  límite 60».
+- **LZ-67 (Timanfaya)**: tiene cuatro cámaras de tramo (km 7,9, 13,5, 16,2 y 20,2). La DGT da dos
+  tramos de unos 5,5 km, pero sus datos no casan con esas cámaras, así que NeonNav lleva la media
+  entre cada dos seguidas, en los dos sentidos. Si vas bien en cada trozo, vas bien en cualquier
+  tramo que midan.
 - El botón de **silenciar** también calla los avisos de radar; la tarjeta sigue saliendo.
 - **No están** los radares móviles (de coches de la Guardia Civil, o de las cabinas que cambian de
   sitio) ni las cámaras de semáforo.
-- **De dónde salen**: la lista oficial de la DGT (informe de cinemómetros del 3 de agosto de 2026)
-  para los de la GC-1, GC-3, GC-20 y GC-23, y OpenStreetMap para los de la Avenida Marítima,
-  Arucas (GC-302) y San José de Las Vegas (GC-15). Revisados el 13 de diciembre de 2026. Pueden
-  quedarse anticuados: la DGT pone y quita radares.
-- Para añadir o quitar uno, edita `app/src/main/assets/radars.json` y vuelve a compilar
-  (sección 6).
+- **De dónde salen**:
+  - Las listas de la DGT: el informe de cinemómetros (3 de agosto de 2026) y la de radares fijos
+    y tramos del Punto de Acceso Nacional (nap.dgt.es, de diciembre de 2025). No traen los de
+    Cataluña ni los del País Vasco, que llevan su propio tráfico, ni los de los ayuntamientos.
+  - OpenStreetMap: la posición exacta y el límite de cada radar que tiene, y los que no están en
+    las listas de la DGT.
+  - CartoCiudad (IGN): los puntos kilométricos, para situar los radares que la DGT da solo por su
+    km y saber qué sentido vigilan.
+  - El sentido sale del km de la DGT (creciente o decreciente) o, si no, de OpenStreetMap. Donde
+    están los dos, coinciden 9 de cada 10.
+  - Gran Canaria y la LZ-67 están revisadas a mano (13 y 15 de diciembre de 2026). El resto se
+    juntó el 15 de diciembre de 2026 sin revisar uno a uno: puede haber alguno algo desplazado o
+    con el sentido o el límite mal. Además pueden quedarse anticuados: la DGT pone y quita radares.
+- La lista se lee al abrir la app, en segundo plano: los radares salen en el mapa un momento
+  después que él.
+- Para añadir o quitar uno, edita `app/src/main/assets/radars.json` (un radar por línea) y vuelve
+  a compilar (sección 6).
 - Avisar de radares con una lista, como hace NeonNav, es legal en España. Lo que está prohibido
   son los detectores y los inhibidores.
 
@@ -317,8 +343,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - **En el coche no está en el menú de apps de Android Auto.** Se abre sola si es la última app de
   navegación que usaste (ver sección 2).
 - **No hay tráfico en tiempo real.** Las rutas son por la vía más rápida sin tener en cuenta
-  atascos. Tampoco hay límites de velocidad ni carriles. De radares, solo los fijos de Gran
-  Canaria (ver «Radares» en la sección 3).
+  atascos. Tampoco hay límites de velocidad ni carriles. De radares, solo los fijos y los de
+  tramo (ver «Radares» en la sección 3).
 - **Necesita internet.** El mapa, las búsquedas y las rutas salen de servicios gratuitos basados
   en OpenStreetMap. No piden cuenta ni clave y no tienen coste, pero son públicos: úsalos con
   moderación.

@@ -46,6 +46,7 @@ class HomeAndCarTest {
     @Before
     fun setUp() {
         NavEngine.init(app)
+        NavEngine.awaitRadars()
     }
 
     @After

@@ -40,6 +40,7 @@ class SettingsTest {
     @Before
     fun setUp() {
         NavEngine.init(app)
+        NavEngine.awaitRadars()
     }
 
     @After

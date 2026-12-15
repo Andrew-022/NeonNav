@@ -27,6 +27,7 @@ class AutoThemeEngineTest {
     @Before
     fun setUp() {
         NavEngine.init(app)
+        NavEngine.awaitRadars()
         NavEngine.clock = { noon }
     }
 
@@ -55,6 +56,7 @@ class AutoThemeEngineTest {
 
         // Al abrir de nuevo la app sigue en automático, con el tema de la hora que es.
         NavEngine.init(app)
+        NavEngine.awaitRadars()
         assertEquals("gta6_auto", NavEngine.themeChoice.value)
         assertEquals("gta6_night", NavEngine.themeId.value)
         NavEngine.clock = { noon }

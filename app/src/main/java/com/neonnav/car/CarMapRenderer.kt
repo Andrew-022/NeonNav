@@ -88,6 +88,7 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
         owner.lifecycleScope.launch {
             launch { NavEngine.state.collect { controller?.render(it) } }
             launch { NavEngine.location.filterNotNull().collect { controller?.onLocation(it) } }
+            launch { NavEngine.radarList.collect { controller?.showRadars() } }
             launch { NavEngine.themeId.collect { controller?.applyTheme(NavEngine.currentTheme()) } }
             launch { NavEngine.missions.missions.collect { controller?.setMissions(it) } }
             launch { NavEngine.places.favoritesFlow.collect { controller?.setSideMissions(it) } }

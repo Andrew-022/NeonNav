@@ -614,6 +614,12 @@ class MapController(
 
     // ------------------------------------------------------------------------------ Radares
 
+    /** Pinta los radares en cuanto se han leído (al arrancar llegan después que el mapa). */
+    fun showRadars() {
+        val s = liveStyle() ?: return
+        theme?.let { drawRadars(s, it) }
+    }
+
     /**
      * Los radares fijos y de tramo (NavEngine.radars), cada uno con su límite. Se ven desde lejos
      * (zoom 10) y siempre, también navegando, por encima de los sitios del mapa.
