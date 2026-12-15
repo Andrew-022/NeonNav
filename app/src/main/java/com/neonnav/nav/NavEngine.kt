@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -135,10 +136,21 @@ object NavEngine {
     /** NeonNav está abierto en la pantalla del coche (mientras tanto el coche aparcado no se pinta: vas en él). */
     val inCar: StateFlow<Boolean> = _inCar.asStateFlow()
 
-    /** Los radares fijos y de tramo que se pintan en el mapa y de los que se avisa (assets/radars.json). */
-    var radars: List<Radar> = emptyList()
-        private set
+    private val _radars = MutableStateFlow<List<Radar>>(emptyList())
+
+    /**
+     * Los radares fijos y de tramo que se pintan en el mapa y de los que se avisa (assets/radars.json).
+     * Son los de toda España: se leen en segundo plano al arrancar (unas décimas de segundo), y hasta
+     * entonces la lista está vacía.
+     */
+    val radarList: StateFlow<List<Radar>> = _radars.asStateFlow()
+
+    /** Los radares de ahora (ver [radarList]). */
+    val radars: List<Radar> get() = _radars.value
+
+    @Volatile
     private var radarWatch = RadarWatch(emptyList())
+    private var radarLoad: Job? = null
 
     private val _radar = MutableStateFlow<RadarWatch.Warning?>(null)
 
@@ -186,9 +198,17 @@ object NavEngine {
         refreshTheme()
         _muted.value = prefs.getBoolean("muted", false)
         voice.muted = _muted.value
-        radars = Radars.load(app)
-        radarWatch = RadarWatch(radars)
+        radarLoad?.cancel()
+        radarLoad = scope.launch(Dispatchers.Default) {
+            val list = Radars.load(app)
+            radarWatch = RadarWatch(list)
+            _radars.value = list
+        }
     }
+
+    /** Para las pruebas automáticas: espera a que estén leídos los radares. */
+    @VisibleForTesting
+    internal fun awaitRadars() = runBlocking { radarLoad?.join() }
 
     /** Para las pruebas automáticas: recibe todo lo que se dice por voz. */
     @VisibleForTesting

@@ -1,6 +1,7 @@
 package com.neonnav.radar
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import org.json.JSONObject
 
@@ -25,14 +26,17 @@ data class Radar(
 }
 
 /**
- * Los radares de assets/radars.json: los fijos y de tramo de Gran Canaria. Salen de la lista oficial
- * de la DGT y de OpenStreetMap (los de los ayuntamientos, que la DGT no publica). Ver el LEEME.
+ * Los radares de assets/radars.json: los fijos y de tramo de toda España. Salen de las listas
+ * oficiales de la DGT y de OpenStreetMap (los de ayuntamientos, Cataluña y el País Vasco, que la DGT
+ * no publica). Ver el LEEME.
  */
 object Radars {
     private const val TAG = "NeonNavRadar"
 
     fun load(context: Context): List<Radar> = try {
+        val t0 = SystemClock.elapsedRealtime()
         parse(context.assets.open("radars.json").bufferedReader().use { it.readText() })
+            .also { Log.i(TAG, "Radares: ${it.size}, leídos en ${SystemClock.elapsedRealtime() - t0} ms") }
     } catch (e: Exception) {
         Log.w(TAG, "No se pudieron leer los radares", e)
         emptyList()

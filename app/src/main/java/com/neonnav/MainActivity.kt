@@ -346,6 +346,7 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { NavEngine.state.collect { renderState(it) } }
                 launch { NavEngine.location.filterNotNull().collect { mapController?.onLocation(it) } }
+                launch { NavEngine.radarList.collect { mapController?.showRadars() } }
                 launch {
                     NavEngine.missions.missions.collect { list ->
                         mapController?.setMissions(list)

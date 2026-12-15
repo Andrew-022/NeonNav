@@ -72,6 +72,7 @@ class CarTemplatesTest {
     fun setUp() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         NavEngine.init(app)
+        NavEngine.awaitRadars()
         carContext = TestCarContext.createCarContext(app)
         route = ValhallaRouter.parse(javaClass.getResource("/valhalla_madrid.json")!!.readText())
         val end = route.points.last()

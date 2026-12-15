@@ -40,6 +40,7 @@ class NavSimulationTest {
     @Before
     fun setUp() {
         NavEngine.init(ApplicationProvider.getApplicationContext())
+        NavEngine.awaitRadars()
         NavEngine.onSpeak = { spoken += it }
         route = load("valhalla_madrid.json")
     }

@@ -10,8 +10,10 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import com.neonnav.car.RadarAlertPlan
+import com.neonnav.geo.Geo
 import com.neonnav.map.MapThemes
 import com.neonnav.map.RadarIcons
+import com.neonnav.model.LatLon
 import com.neonnav.nav.NavEngine
 import com.neonnav.radar.Radar
 import com.neonnav.radar.RadarBannerView
@@ -45,6 +47,7 @@ class RadarTest {
     @Before
     fun setUp() {
         NavEngine.init(app)
+        NavEngine.awaitRadars()
         NavEngine.onSpeak = { spoken += it }
     }
 
@@ -56,15 +59,28 @@ class RadarTest {
     // ------------------------------------------------------------------ Los datos
 
     @Test
-    fun theGranCanariaListLoads() {
+    fun theSpainListLoads() {
         val radars = Radars.load(app)
-        assertEquals(17, radars.size)
-        assertTrue(radars.all { it.lat in 27.7..28.2 && it.lon in -15.9..-15.3 })
-        assertTrue("Todos con límite y sentido", radars.all { it.limit != null && it.dirs.isNotEmpty() })
-        val start = radars.single { it.kind == Radar.Kind.SECTION_START }
-        val end = radars.single { it.kind == Radar.Kind.SECTION_END }
+        assertTrue("Los de toda España: ${radars.size}", radars.size > 2500)
+        assertEquals("Sin ids repetidos", radars.size, radars.map { it.id }.toSet().size)
+        // Península, Baleares, Canarias, Ceuta y Melilla.
+        assertTrue(radars.all { it.lat in 27.6..43.9 && it.lon in -18.2..4.4 })
+        assertTrue("Casi todos con sentido", radars.count { it.dirs.isNotEmpty() } > radars.size * 0.97)
+        assertTrue("Casi todos con límite", radars.count { it.limit != null } > radars.size * 0.9)
+        assertTrue(radars.all { r -> r.dirs.all { it in 0.0..360.0 } && (r.limit == null || r.limit in 10..130) })
+        // Cada tramo con su inicio, su fin y su largo.
+        val starts = radars.filter { it.kind == Radar.Kind.SECTION_START }
+        val ends = radars.filter { it.kind == Radar.Kind.SECTION_END }
+        assertTrue("Tramos: ${starts.size}", starts.size > 100)
+        assertEquals(starts.size, starts.map { it.section }.toSet().size)
+        assertEquals(starts.map { it.section }.toSet(), ends.map { it.section }.toSet())
+        assertTrue(starts.all { (it.length ?: 0.0) >= 150.0 })
+        // Gran Canaria, la de siempre (revisada a mano): 17, todos con límite y sentido.
+        val gc = radars.filter { it.lat in 27.7..28.25 && it.lon in -15.9..-15.3 }
+        assertEquals(17, gc.size)
+        assertTrue(gc.all { it.limit != null && it.dirs.isNotEmpty() })
+        val start = gc.single { it.kind == Radar.Kind.SECTION_START }
         assertEquals("gc23", start.section)
-        assertEquals(start.section, end.section)
         assertEquals(2591.0, start.length!!, 0.1)
         assertEquals(NavEngine.radars.size, radars.size)
     }
@@ -98,6 +114,21 @@ class RadarTest {
         assertTrue(said[0], Regex("""Radar a (500|550) metros, límite 100\.""").matches(said[0]))
         assertTrue("A 90 km/h no pasa de 100", out.mapNotNull { it.warning }.none { it.over })
         assertNull("Pasado el radar, se quita el aviso", out.last().warning)
+    }
+
+    @Test
+    fun thousandsOfFarRadarsChangeNothing() {
+        // Como con los de toda España: miles por todas partes y uno en tu camino.
+        val far = (0 until 6000).map { i ->
+            Radar("f$i", 36.0 + (i % 80) * 0.1, -9.0 + (i / 80) * 0.17, Radar.Kind.FIXED, 120, listOf(0.0), "A-$i")
+        }
+        // Y uno a 1,5 km a tu lado, en una paralela.
+        val side = move(28.0, -15.4, 90.0, 1500.0)
+        val near = Radar("p", side.first, side.second, Radar.Kind.FIXED, 50, listOf(0.0), "Paralela")
+        val out = drive(RadarWatch(far + near + north), from = move(28.0, -15.4, 180.0, 1200.0), heading = 0.0, speed = 25.0, seconds = 85)
+        val events = out.mapNotNull { it.event }
+        assertEquals(1, events.size)
+        assertEquals("n", (events[0] as RadarWatch.Event.Ahead).radar.id)
     }
 
     @Test
@@ -156,6 +187,55 @@ class RadarTest {
         val said = out.mapNotNull { it.speech }
         assertEquals(1, said.count { it == "Tu media en el tramo pasa de 80." })
         assertTrue(out.mapNotNull { it.warning }.any { it.inSection && it.over })
+    }
+
+    @Test
+    fun chainedSectionsKeepGoingAtSpeed() {
+        // Dos tramos seguidos hacia el sur: el fin del primero es el inicio del segundo. A 120 km/h la
+        // siguiente posición ya cae lejos de ese inicio: se sigue con el segundo sin esperar su aviso.
+        val mid = move(28.0, -15.4, 180.0, 3000.0)
+        val endPos = move(28.0, -15.4, 180.0, 6000.0)
+        val radars = listOf(
+            Radar("s1", 28.0, -15.4, Radar.Kind.SECTION_START, 120, listOf(180.0), "A-1 · km 10", "t1", 3000.0),
+            Radar("e1", mid.first, mid.second, Radar.Kind.SECTION_END, 120, listOf(180.0), "A-1 · km 13", "t1"),
+            Radar("s2", mid.first, mid.second, Radar.Kind.SECTION_START, 100, listOf(180.0), "A-1 · km 13", "t2", 3000.0),
+            Radar("e2", endPos.first, endPos.second, Radar.Kind.SECTION_END, 100, listOf(180.0), "A-1 · km 16", "t2"),
+        )
+        val out = drive(RadarWatch(radars), from = move(28.0, -15.4, 0.0, 800.0), heading = 180.0, speed = 33.0, seconds = 230)
+        val ends = out.mapNotNull { it.event }.filterIsInstance<RadarWatch.Event.SectionEnd>()
+        assertEquals(listOf("t1", "t2"), ends.map { it.radar.section })
+        assertTrue(ends.all { it.averageKmh in 118..119 })
+        val said = out.mapNotNull { it.speech }
+        assertEquals(said.toString(), 1, said.count { it.startsWith("Radar de tramo a") })
+        assertTrue(said.toString(), said.contains("Fin del tramo, media de 119 kilómetros por hora. Empieza otro tramo, límite 100."))
+        assertEquals("Fin del tramo, media de 119 kilómetros por hora.", said.last())
+        // Dentro del segundo, la tarjeta es la suya (límite 100).
+        assertTrue(out.mapNotNull { it.warning }.any { it.inSection && it.radar.id == "s2" })
+    }
+
+    @Test
+    fun timanfayaHasASectionBetweenEachTwoCameras() {
+        // LZ-67 (Lanzarote): cuatro cámaras y un tramo entre cada dos seguidas, en los dos sentidos.
+        val lz = Radars.load(app).filter { it.section?.startsWith("lz67-") == true }
+        assertEquals(12, lz.size)
+        assertTrue(lz.all { it.limit == 60 && it.dirs.size == 1 })
+        fun start(section: String) = lz.single { it.section == section && it.kind == Radar.Kind.SECTION_START }
+        val a = start("lz67-ab")
+        val b = start("lz67-bc")
+        val c = start("lz67-cd")
+        val d = lz.single { it.section == "lz67-cd" && it.kind == Radar.Kind.SECTION_END }
+        // Hacia Tinajo, por las cámaras: un aviso al llegar y los tres tramos seguidos.
+        val toB = Geo.bearing(LatLon(a.lat, a.lon), LatLon(b.lat, b.lon))
+        val toD = Geo.bearing(LatLon(c.lat, c.lon), LatLon(d.lat, d.lon))
+        val path = listOf(move(a.lat, a.lon, toB + 180.0, 800.0), a.lat to a.lon, b.lat to b.lon, c.lat to c.lon, d.lat to d.lon,
+            move(d.lat, d.lon, toD, 600.0))
+        val out = driveAlong(RadarWatch(NavEngine.radars), path, speed = 15.0)
+        val ends = out.mapNotNull { it.event }.filterIsInstance<RadarWatch.Event.SectionEnd>()
+        assertEquals(listOf("lz67-ab", "lz67-bc", "lz67-cd"), ends.map { it.radar.section })
+        assertTrue(ends.toString(), ends.all { it.averageKmh in 52..55 })
+        val said = out.mapNotNull { it.speech }
+        assertEquals(said.toString(), "Radar de tramo a 300 metros, límite 60.", said.first())
+        assertEquals(said.toString(), 2, said.count { it.endsWith("Empieza otro tramo, límite 60.") })
     }
 
     // ------------------------------------------------------------------ Con el motor y el coche
@@ -309,6 +389,23 @@ class RadarTest {
             val p = move(from.first, from.second, heading, speed * s)
             watch.update(p.first, p.second, heading, speed, s * 1000L)
         }
+
+    /** Un viaje por una línea quebrada (sus puntos, en orden): una posición por segundo. */
+    private fun driveAlong(watch: RadarWatch, points: List<Pair<Double, Double>>, speed: Double): List<RadarWatch.Update> {
+        val out = mutableListOf<RadarWatch.Update>()
+        var s = 0L
+        for ((a, b) in points.zipWithNext()) {
+            val heading = Geo.bearing(LatLon(a.first, a.second), LatLon(b.first, b.second))
+            val length = Geo.distance(a.first, a.second, b.first, b.second)
+            var m = 0.0
+            while (m < length) {
+                val p = move(a.first, a.second, heading, m)
+                out += watch.update(p.first, p.second, heading, speed, s++ * 1000L)
+                m += speed
+            }
+        }
+        return out
+    }
 
     /** El punto a [meters] de (lat, lon) con rumbo [bearing]. */
     private fun move(lat: Double, lon: Double, bearing: Double, meters: Double): Pair<Double, Double> {
