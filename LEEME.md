@@ -306,6 +306,11 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - En marcha, la flecha da 60 pasos por segundo en el móvil y 30 en el coche (Android Auto manda
   la pantalla del coche como vídeo, a unas 30 imágenes por segundo). El mapa no pinta más de 60
   imágenes por segundo en el móvil ni de 40 en el coche; antes llegaba a 90-130.
+- Mientras navegas, el GPS va cada segundo aunque la app no se vea: es lo que más gasta. Si una
+  ruta se queda puesta sin querer:
+  - su notificación sale arriba en la cortina (sin sonido) con el botón **Terminar**;
+  - si llevas 20 minutos sin moverte (menos de 150 m) y sin el coche conectado, se acaba sola y
+    la voz dice «Ruta terminada: llevabas 20 minutos sin moverte». Con el coche conectado, nunca.
 
 ## 4. Limitaciones
 

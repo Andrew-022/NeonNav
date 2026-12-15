@@ -76,9 +76,18 @@ class NavigationService : Service() {
 
     private fun ensureChannel() {
         val nm = getSystemService(NotificationManager::class.java)
+        // El canal de antes era de importancia baja: en la cortina salía plegado entre los silenciosos,
+        // sin el botón Terminar a la vista, y una ruta puesta pasaba desapercibida. Android no deja subir
+        // la importancia de un canal ya creado, así que va en uno nuevo (sin sonido ni vibración).
+        nm.deleteNotificationChannel(OLD_CHANNEL_ID)
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Navegación", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, "Navegación", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "La ruta en curso, con el botón Terminar"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                }
             )
         }
     }
@@ -89,6 +98,19 @@ class NavigationService : Service() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        // Para acabar la ruta desde la notificación, sin abrir la app (por si se ha quedado puesta).
+        val end = PendingIntent.getBroadcast(
+            this, 1,
+            Intent(this, EndRouteReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        // Con el móvil bloqueado y el contenido sensible oculto (ajuste de Android), la distancia y la
+        // llegada sin el nombre del destino, que puede ser la casa de alguien.
+        val locked = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_nav)
+            .setContentTitle("NeonNav")
+            .setContentText(text)
+            .build()
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_nav)
             .setContentTitle(title)
@@ -96,13 +118,17 @@ class NavigationService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(locked)
             .setContentIntent(open)
+            .addAction(0, "Terminar", end)
             .build()
     }
 
     companion object {
         private const val TAG = "NavigationService"
-        private const val CHANNEL_ID = "navigation"
+        private const val CHANNEL_ID = "ruta"
+        private const val OLD_CHANNEL_ID = "navigation"
         private const val NOTIFICATION_ID = 42
 
         fun start(context: Context) {
