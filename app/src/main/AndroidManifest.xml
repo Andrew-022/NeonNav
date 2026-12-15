@@ -51,6 +51,11 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- El botón «Terminar» de la notificación de la ruta. -->
+        <receiver
+            android:name=".nav.EndRouteReceiver"
+            android:exported="false" />
+
         <service
             android:name=".car.NavCarAppService"
             android:exported="true">

@@ -155,6 +155,15 @@ object NavEngine {
     private var tripStartNanos = 0L
     private var routeJob: Job? = null
     private var arrivalJob: Job? = null
+    private var forgottenJob: Job? = null
+
+    /** Para acabar sola una ruta que se ha quedado puesta sin querer. */
+    @VisibleForTesting
+    internal val forgotten = ForgottenRoute()
+
+    /** Cada cuánto (ms) se mira si la ruta se ha quedado olvidada. */
+    @VisibleForTesting
+    internal var forgottenCheckMs = 60_000L
     private var lastRaw: Location? = null
     private var lastSpeed = 0.0
     private var bearingAnchor: LatLon? = null
@@ -329,6 +338,7 @@ object NavEngine {
         val accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 20.0
         val st = _state.value
         if (st is State.Navigating) {
+            forgotten.moved(p, SystemClock.elapsedRealtime())
             updateNavigation(st, p, speed, accuracy, loc.elapsedRealtimeNanos)
         } else {
             _location.value = UserLocation(p.lat, p.lon, lastBearing, speed, accuracy, onRoute = false, loc.elapsedRealtimeNanos)
@@ -436,8 +446,30 @@ object NavEngine {
         _state.value = State.Navigating(st.destination, route, computeProgress(route, 0.0, 0), rerouting = false)
         refreshLocationUpdates()
         NavigationService.start(app)
+        watchForgotten()
         say(route.maneuvers.firstOrNull()?.verbalPre ?: "Iniciando ruta.", interrupt = true)
         freshRaw()?.let { onRawLocation(it) }
+    }
+
+    /**
+     * Mira de vez en cuando si la ruta se ha quedado puesta sin querer (20 minutos sin moverte y sin el
+     * coche conectado: ForgottenRoute) y, si es así, la acaba y lo dice.
+     */
+    private fun watchForgotten() {
+        forgottenJob?.cancel()
+        forgotten.reset(SystemClock.elapsedRealtime())
+        forgottenJob = scope.launch {
+            while (_state.value is State.Navigating) {
+                delay(forgottenCheckMs)
+                if (_state.value !is State.Navigating) break
+                if (forgotten.isForgotten(SystemClock.elapsedRealtime(), _inCar.value)) {
+                    // (stopNavigation cancela esta tarea, pero lo que queda no espera: se dice igual.)
+                    stopNavigation()
+                    say(forgotten.farewell())
+                    break
+                }
+            }
+        }
     }
 
     fun stopNavigation() {
@@ -460,6 +492,7 @@ object NavEngine {
     }
 
     private fun endNavigationSideEffects() {
+        forgottenJob?.cancel()
         NavigationService.stop(app)
         refreshLocationUpdates()
     }
