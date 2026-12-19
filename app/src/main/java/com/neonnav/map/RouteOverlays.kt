@@ -26,6 +26,13 @@ object RouteOverlays {
     const val FADE_CLEAR_DP = 15f
     const val FADE_SOLID_DP = 78f
 
+    /**
+     * Capas del resto de la ruta (fuente "route", lo que va tras el tramo cercano) que se pintan
+     * medio transparentes. Mientras se navega acaban en recto: donde empieza ese resto, su punta
+     * redonda se montaría sobre el tramo cercano y allí se vería más clara.
+     */
+    val SEE_THROUGH_ROUTE_LAYERS = listOf("route-glow", "route-core")
+
     /** Hueco entre el punto del destino y el borde de la zona libre del mapa (radio + aro + margen). */
     const val EDGE_INSET_DP = 17f
 

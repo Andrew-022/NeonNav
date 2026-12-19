@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.neonnav.map.MapThemes
+import com.neonnav.map.RouteOverlays
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -64,6 +65,22 @@ class MapThemesTest {
             }
             // El punto del destino en el borde se pinta en pantalla (EdgeDotView), no en el estilo.
             assertTrue("dest-edge" !in ids)
+        }
+    }
+
+    /**
+     * Mientras se navega, el mapa pasa a acabar en recto las capas medio transparentes del resto de
+     * la ruta (para que no se vea una mancha más clara donde empieza): tienen que ser justo esas, y
+     * en el estilo, redondas como las demás, que es como vuelven fuera de la navegación.
+     */
+    @Test
+    fun theSeeThroughRouteLayersAreTheOnesThatEndSquareWhileNavigating() {
+        for (theme in MapThemes.all(app)) {
+            val layers = JSONObject(MapThemes.styleJson(app, theme)).getJSONArray("layers")
+            val far = (0 until layers.length()).map { layers.getJSONObject(it) }.filter { it.optString("source") == "route" }
+            val seeThrough = far.filter { it.getJSONObject("paint").optDouble("line-opacity", 1.0) < 1.0 }.map { it.getString("id") }
+            assertEquals(theme.id, RouteOverlays.SEE_THROUGH_ROUTE_LAYERS, seeThrough)
+            for (layer in far) assertEquals(layer.getString("id"), "round", layer.getJSONObject("layout").getString("line-cap"))
         }
     }
 
