@@ -96,14 +96,16 @@ class MapController(
     private var placeList: List<Place> = emptyList()
     private var selectedPlace: Place? = null
 
-    // Ruta que se difumina junto a la flecha (estilos con "route_fade"): un tramo cercano corto,
-    // que se repinta en cada fotograma con su degradado, y el resto, que empieza en farStart.
+    // Ruta mientras se navega, que empieza en la flecha: un tramo cercano corto, que se repinta en
+    // cada fotograma (con su degradado en los estilos con "route_fade"), y el resto, que empieza en
+    // farStart. farCapsButt: las capas medio transparentes del resto acaban en recto, no redondas.
     private var farStart = Double.NaN
     private var nearHint = 0
     private var nearDrawn = false
     private var nearFrom = 0.0
     private var nearTo = 0.0
     private var lastStops: RouteOverlays.FadeStops? = null
+    private var farCapsButt = false
 
     // Punto del destino pegado al borde cuando el destino no cabe en pantalla. Se pinta en
     // pantalla (una vista encima del mapa), por el borde de edgeAreas si se han dado o, si no,
@@ -227,6 +229,7 @@ class MapController(
             farStart = Double.NaN
             nearDrawn = false
             lastStops = null
+            farCapsButt = false
             render(state)
             sentLat = Double.NaN
             updatePlayer()
@@ -240,6 +243,7 @@ class MapController(
         val routeSource = s.getSourceAs<GeoJsonSource>("route") ?: return
         val destSource = s.getSourceAs<GeoJsonSource>("dest") ?: return
         if (newState !is NavEngine.State.Navigating) clearNear(s)
+        setFarCaps(s, butt = newState is NavEngine.State.Navigating)
         updatePoiVisibility(s)
         when (newState) {
             is NavEngine.State.Idle -> {
@@ -274,24 +278,17 @@ class MapController(
                 destSource.setGeoJson(pointFeature(newState.destination.lat, newState.destination.lon))
                 val route = newState.route
                 val segment = newState.progress.segment.coerceIn(0, route.points.size - 2)
-                if (theme?.routeFade == true) {
-                    if (drawnRoute !== route) {
-                        drawnRoute = route
-                        drawnSegment = -1
-                        farStart = Double.NaN
-                        lastStops = null
-                        nearHint = segment
-                    }
-                    // Hasta saber dónde está la flecha, lo que queda de ruta (como en los otros estilos);
-                    // luego la parte con degradado la lleva updateRouteNear().
-                    if (farStart.isNaN() && segment != drawnSegment) {
-                        routeSource.setGeoJson(lineFeature(route.points.subList(segment, route.points.size)))
-                        drawnSegment = segment
-                    }
-                } else if (drawnRoute !== route || segment != drawnSegment) {
-                    // Solo se dibuja lo que queda por recorrer.
-                    routeSource.setGeoJson(lineFeature(route.points.subList(segment, route.points.size)))
+                if (drawnRoute !== route) {
                     drawnRoute = route
+                    drawnSegment = -1
+                    farStart = Double.NaN
+                    lastStops = null
+                    nearHint = segment
+                }
+                // Hasta saber dónde va la flecha, lo que queda de ruta desde el último punto que pasaste;
+                // luego la ruta empieza en la flecha, y la lleva updateRouteNear().
+                if (farStart.isNaN() && segment != drawnSegment) {
+                    routeSource.setGeoJson(lineFeature(route.points.subList(segment, route.points.size)))
                     drawnSegment = segment
                 }
                 if (previous !is NavEngine.State.Navigating) {
@@ -865,7 +862,7 @@ class MapController(
         return missionList.firstOrNull { it.id == id }
     }
 
-    // ------------------------------------------------------- Ruta difuminada y punto del borde
+    // ------------------------------------------------- Ruta desde la flecha y punto del borde
 
     private fun requestOverlays() {
         if (destroyed || overlaysPending) return
@@ -881,16 +878,18 @@ class MapController(
     }
 
     /**
-     * Como el minimapa de GTA VI: la ruta es transparente junto a la flecha y se va haciendo
-     * opaca unos metros por delante. El tramo cercano (de la flecha a farStart) se repinta cada
-     * vez que la flecha avanza medio metro (menos no se nota: junto a la flecha es transparente);
-     * el resto solo cuando el cercano se queda corto o demasiado largo, porque puede tener miles
-     * de puntos.
+     * Mientras se navega, la ruta empieza en la flecha: lo ya recorrido no se pinta, tampoco en
+     * medio de una recta larga. El tramo cercano (de la flecha a farStart) se repinta cada vez que
+     * la flecha avanza medio metro (menos no se nota: queda debajo de la flecha); el resto solo
+     * cuando el cercano se queda corto o demasiado largo, porque puede tener miles de puntos.
+     *
+     * En los estilos con "route_fade", como en el minimapa de GTA VI, el tramo cercano además es
+     * transparente junto a la flecha y se va haciendo opaco unos metros por delante.
      */
     private fun updateRouteNear() {
         val st = state as? NavEngine.State.Navigating ?: return
         val th = theme ?: return
-        if (!th.routeFade || shownLat.isNaN() || view.width == 0) return
+        if (shownLat.isNaN() || view.width == 0) return
         val s = liveStyle() ?: return
         val route = st.route
         if (route.points.size < 2 || drawnRoute !== route) return
@@ -936,7 +935,22 @@ class MapController(
             nearTo = farStart
             nearDrawn = true
         }
-        setNearGradient(s, th, RouteOverlays.fadeStops(nearTo - nearFrom, clearM, solidM))
+        // Sin "route_fade", el tramo cercano se queda del color de la ruta (el del estilo base).
+        if (th.routeFade) setNearGradient(s, th, RouteOverlays.fadeStops(nearTo - nearFrom, clearM, solidM))
+    }
+
+    /**
+     * Mientras se navega, las capas medio transparentes del resto de la ruta (el brillo y el centro
+     * de Vice '86) acaban en recto donde empieza ese resto; fuera de la navegación, redondas, como
+     * en el estilo. Ver [RouteOverlays.SEE_THROUGH_ROUTE_LAYERS].
+     */
+    private fun setFarCaps(s: Style, butt: Boolean) {
+        if (butt == farCapsButt) return
+        farCapsButt = butt
+        val cap = if (butt) Property.LINE_CAP_BUTT else Property.LINE_CAP_ROUND
+        for (layerId in RouteOverlays.SEE_THROUGH_ROUTE_LAYERS) {
+            s.getLayerAs<LineLayer>(layerId)?.setProperties(PropertyFactory.lineCap(cap))
+        }
     }
 
     /** Píxeles de pantalla por metro de ruta junto a la flecha (con la cámara tal y como está). */
