@@ -284,6 +284,8 @@ class MainActivity : AppCompatActivity() {
             controller.setSavedSpots(NavEngine.places.home.value, visibleCar())
             controller.setSideMissions(NavEngine.places.favoritesFlow.value)
             controller.setNorthEnabled(AppSettings.northBadge.value)
+            controller.setSnow(AppSettings.christmasSnow.value)
+            controller.setFrost(AppSettings.christmasFrost.value)
             controller.render(NavEngine.state.value)
             NavEngine.location.value?.let { controller.onLocation(it) }
             map.addOnMapLongClickListener { latLng ->
@@ -359,6 +361,9 @@ class MainActivity : AppCompatActivity() {
                 launch { NavEngine.places.favoritesFlow.collect { mapController?.setSideMissions(it) } }
                 // La N del norte, si no se ha quitado en Ajustes (también al volver de allí).
                 launch { AppSettings.northBadge.on.collect { mapController?.setNorthEnabled(it) } }
+                // La nieve y la escarcha de Navidad, igual.
+                launch { AppSettings.christmasSnow.on.collect { mapController?.setSnow(it) } }
+                launch { AppSettings.christmasFrost.on.collect { mapController?.setFrost(it) } }
                 launch {
                     // La casa y el coche aparcado (este no, mientras NeonNav está abierto en el coche: vas en él).
                     combine(NavEngine.places.home, NavEngine.places.parkedCar, NavEngine.inCar) { home, car, inCar ->
@@ -402,6 +407,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // La nieve y la escarcha salen y se van solas con la Navidad, aunque la app siga abierta de un día para otro.
+        AppSettings.refreshSeason()
         b.mapView.onStart()
         if (!gpsWhileResumed) NavEngine.acquireLocation("phone")
     }

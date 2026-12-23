@@ -35,7 +35,10 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 - **Android Auto**: el mismo mapa, las búsquedas y las misiones en la pantalla del coche. Con el
   estilo GTA V, debajo del mapa salen las barras de vida, blindaje y estamina, como en el radar del
   juego.
-- **Ajustes**: la N, esas barras y apuntar dónde aparcas se pueden quitar (todo viene activado).
+- **Nieve de Navidad**: del 1 de diciembre al 6 de enero caen copos sobre el mapa y los bordes se
+  cubren de escarcha, en el móvil y en el coche. Mientras conduces no nieva: solo queda la escarcha.
+- **Ajustes**: la N, la nieve, la escarcha, esas barras y apuntar dónde aparcas se pueden quitar
+  (todo viene activado, salvo la nieve y la escarcha fuera de Navidad).
 - **Fichas de Google** (opcional): con una clave de Google propia, la ficha de cada sitio trae
   fotos, valoración y reseñas, y en el móvil la lista de resultados de las búsquedas es la de
   Google.

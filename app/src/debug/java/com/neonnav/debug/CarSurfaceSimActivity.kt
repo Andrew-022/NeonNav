@@ -117,6 +117,8 @@ class CarSurfaceSimActivity : ComponentActivity() {
             controller = c
             c.setMissions(NavEngine.missions.all())
             c.setNorthEnabled(AppSettings.northBadge.value)
+            c.setSnow(AppSettings.christmasSnow.value)
+            c.setFrost(AppSettings.christmasFrost.value)
             c.applyTheme(NavEngine.currentTheme())
             c.render(NavEngine.state.value)
             NavEngine.location.value?.let { c.onLocation(it) }
@@ -126,6 +128,8 @@ class CarSurfaceSimActivity : ComponentActivity() {
         lifecycleScope.launch { NavEngine.location.filterNotNull().collect { controller?.onLocation(it) } }
         lifecycleScope.launch { NavEngine.themeId.collect { controller?.applyTheme(NavEngine.currentTheme()) } }
         lifecycleScope.launch { AppSettings.northBadge.on.collect { controller?.setNorthEnabled(it) } }
+        lifecycleScope.launch { AppSettings.christmasSnow.on.collect { controller?.setSnow(it) } }
+        lifecycleScope.launch { AppSettings.christmasFrost.on.collect { controller?.setFrost(it) } }
         lifecycleScope.launch {
             combine(AppSettings.healthBars.on, NavEngine.themeId) { on, theme -> HealthBars.shownWith(theme, on) }
                 .collect { wanted ->
@@ -147,6 +151,7 @@ class CarSurfaceSimActivity : ComponentActivity() {
         val c = controller ?: return
         c.setViewportPadding(visible.left, visible.top, w - visible.right, layout.bottomCover)
         c.setEdgeAreas(edgeAreas)
+        c.setWinterArea(RectF(0f, 0f, screen.toFloat(), h.toFloat()))
     }
 
     override fun onDestroy() {
