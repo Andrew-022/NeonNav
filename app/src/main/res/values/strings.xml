@@ -62,7 +62,7 @@
     <string name="settings_north">N de norte</string>
     <string name="settings_north_summary">Marca en el borde del mapa hacia dónde queda el norte, en el móvil y en el coche.</string>
     <string name="settings_snow">Nieve de Navidad</string>
-    <string name="settings_snow_summary">Copos cayendo sobre el mapa, en el móvil y en el coche. Mientras conduces no nieva. Sale sola del 1 de diciembre al 6 de enero.</string>
+    <string name="settings_snow_summary">Copos cayendo sobre el mapa que se mueven con él, en el móvil y en el coche, también mientras conduces. Sale sola del 1 de diciembre al 6 de enero.</string>
     <string name="settings_frost">Escarcha en los bordes</string>
     <string name="settings_frost_summary">Los bordes del mapa helados, con cristales de hielo, en el móvil y en el coche. Sale sola del 1 de diciembre al 6 de enero.</string>
     <string name="settings_bars">Barras de vida, blindaje y estamina</string>

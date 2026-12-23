@@ -119,18 +119,20 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   al momento, también en la pantalla del coche, y se guarda para la próxima vez.
 - **N de norte**: la N del borde del mapa, en el móvil y en el coche.
 - **Nieve de Navidad** y **Escarcha en los bordes**, cada una por su lado: copos que caen sobre el
-  mapa, y escarcha con cristales de hielo en los bordes, en el móvil y en el coche. Los copos van
-  con el mapa: al arrastrarlo, girarlo o acercarlo se mueven con él, los lejanos como el suelo y
-  los cercanos algo más, y los que se salen vuelven a entrar por donde aparece mapa nuevo; la
-  escarcha se queda quieta en la pantalla, como en un cristal helado. Van encima del
-  mapa y debajo de los botones, la N y el punto del destino, y no se pueden tocar (los toques pasan
-  al mapa). Mientras conduces no nieva (la escarcha se queda): en el móvil deja de nevar a más de
-  unos 14 km/h, y en el coche a más de unos 9 km/h y vuelve tras 5 segundos parado. Las dos salen
+  mapa, y escarcha con cristales de hielo en los bordes, en el móvil y en el coche, también
+  mientras conduces. Los copos van con el mapa: al arrastrarlo, girarlo o acercarlo, o al avanzar
+  conduciendo, se mueven con él, los lejanos como el suelo y los cercanos algo más, y los que se
+  salen vuelven a entrar por donde aparece mapa nuevo; la escarcha se queda quieta en la pantalla,
+  como en un cristal helado. Van encima del mapa y debajo de los botones, la N y el punto del
+  destino, y no se pueden tocar (los toques pasan al mapa). Las dos salen
   solas del 1 de diciembre al 6 de enero; lo que elijas aquí vale hasta que empiece o acabe la
   Navidad (quitadas en Navidad, vuelven la siguiente). Todo lo dibuja NeonNav, sin imágenes. Para
   gastar poca batería, la escarcha se pinta una vez y no se repinta, y los copos se mueven a 30
   fotogramas por segundo (20 en el coche o con el ahorro de batería) y solo mientras se ven; con
-  las animaciones del sistema quitadas no nieva.
+  las animaciones del sistema quitadas no nieva. Ojo si algún día se publica para todo el mundo en
+  Android Auto: las normas de Google para apps de coche (SA-1) no dejan poner animaciones en la
+  pantalla del coche mientras se conduce, así que en el coche habría que volver a parar la nieve al
+  conducir (en pruebas internas no hay esa revisión).
 - **Barras de vida, blindaje y estamina**: con el estilo GTA V, debajo del mapa del coche, una
   franja oscura con la barra verde (la mitad del ancho), la azul y la amarilla, como en el radar del
   juego. Son de adorno (siempre llenas) y las dibuja NeonNav: no son imágenes del juego. Van por

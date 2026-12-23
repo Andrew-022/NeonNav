@@ -332,7 +332,6 @@ class MapController(
     fun onLocation(loc: NavEngine.UserLocation) {
         if (destroyed) return
         lastLocation = loc
-        winter.onSpeed(loc.speed)
         if (!shownLat.isNaN() && loc.onRoute == shownOnRoute &&
             FollowPacing.isJitter(
                 loc.speed, Geo.distance(shownLat, shownLon, loc.lat, loc.lon), loc.accuracy, shownBearing, loc.bearing,
@@ -1047,7 +1046,7 @@ class MapController(
         requestOverlays()
     }
 
-    /** Los copos de nieve de Navidad, sí o no (Ajustes). Mientras conduces no nieva igualmente. */
+    /** Los copos de nieve de Navidad, sí o no (Ajustes); también nieva conduciendo. */
     fun setSnow(on: Boolean) {
         winter.snow = on
     }
@@ -1070,8 +1069,10 @@ class MapController(
     private var snowU = 0f
 
     /**
-     * Mueve los copos con el mapa (al arrastrarlo, girarlo o acercarlo): mira dónde ha quedado ahora el suelo
-     * que había bajo la cruz la última vez. Solo mientras se ven copos: si no, no gasta nada.
+     * Mueve los copos con el mapa (al arrastrarlo, girarlo o acercarlo, y al avanzar conduciendo): mira dónde
+     * ha quedado ahora el suelo que había bajo la cruz la última vez. Solo mientras se ven copos: si no, no
+     * gasta nada. Si lo mueve un dedo, se repintan con cada paso del mapa; si no, a su ritmo (ver
+     * [WinterView.moveWithMap]).
      */
     private fun followSnow() {
         val cross = winter.followPoints()
@@ -1084,7 +1085,7 @@ class MapController(
             val p0 = projection.toScreenLocation(ground[0])
             val p1 = projection.toScreenLocation(ground[1])
             val p2 = projection.toScreenLocation(ground[2])
-            winter.moveWithMap(snowCx, snowCy, snowU, p0.x, p0.y, p1.x, p1.y, p2.x, p2.y)
+            winter.moveWithMap(snowCx, snowCy, snowU, p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, redraw = movedByHand)
         }
         snowCx = cross[0]
         snowCy = cross[1]

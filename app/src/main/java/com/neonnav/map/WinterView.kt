@@ -31,8 +31,8 @@ import kotlin.math.sin
  * y escarcha con cristales de hielo en los bordes ([frost]), como un cristal helado, que se queda quieta en
  * la pantalla; cada cosa se pone y se quita por separado. Va
  * justo encima del dibujo del mapa y debajo de la N, del punto del destino y de los botones (la pone
- * MapController). No se puede tocar: los toques pasan al mapa. Mientras conduces no nieva (ver
- * [Winter.SnowGate]); la escarcha se queda.
+ * MapController). No se puede tocar: los toques pasan al mapa. Nieva también mientras conduces: al
+ * avanzar, los copos vienen hacia ti con el mapa.
  *
  * Para gastar poca batería: la escarcha se pinta una vez (en otro hilo) y luego solo se copia; los
  * copos se mueven a 30 fotogramas por segundo (20 en el coche o con el ahorro de batería) y solo
@@ -42,7 +42,6 @@ import kotlin.math.sin
 class WinterView(context: Context, private val isCar: Boolean) : View(context) {
     private val unit = resources.displayMetrics.density
     private val snowfall = Winter.Snowfall()
-    private val gate = if (isCar) Winter.SnowGate.car() else Winter.SnowGate.phone()
     private val power = context.getSystemService(PowerManager::class.java)
 
     private var frostImage: FrostImage? = null
@@ -96,8 +95,8 @@ class WinterView(context: Context, private val isCar: Boolean) : View(context) {
             updateBounds()
         }
 
-    /** Si ahora mismo nieva (copos puestos, sin ir en coche y con las animaciones del sistema). */
-    val snowing: Boolean get() = snow && gate.snowing && ValueAnimator.areAnimatorsEnabled()
+    /** Si ahora mismo nieva: con los copos puestos y las animaciones del sistema (también conduciendo). */
+    val snowing: Boolean get() = snow && ValueAnimator.areAnimatorsEnabled()
 
     init {
         isClickable = false
@@ -123,19 +122,15 @@ class WinterView(context: Context, private val isCar: Boolean) : View(context) {
     /**
      * El mapa se ha movido (lo dice MapController): lo que había en ([cx], [cy]) está ahora en ([x0], [y0]), y
      * lo que había [u] px a la derecha y [u] px más abajo, en ([x1], [y1]) y ([x2], [y2]); px de la vista. Los
-     * copos se mueven con él, al momento (no esperan al siguiente fotograma de la nieve).
+     * copos se mueven con él. Con [redraw] (lo mueve un dedo) se repintan al momento, para ir finos con el
+     * mapa; si no (siguiendo la flecha al conducir, que se mueve poco a cada paso), en el siguiente fotograma
+     * de la nieve, para no repintar más veces de las que nieva.
      */
-    fun moveWithMap(cx: Float, cy: Float, u: Float, x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float) {
+    fun moveWithMap(cx: Float, cy: Float, u: Float, x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, redraw: Boolean) {
         val ox = bounds.left.toFloat()
         val oy = bounds.top.toFloat()
         snowfall.moveWithGround(cx - ox, cy - oy, u, x0 - ox, y0 - oy, x1 - ox, y1 - oy, x2 - ox, y2 - oy)
-        if (snowAlpha > 0f) invalidate()
-    }
-
-    /** La velocidad de ahora (m/s): yendo en coche deja de nevar. */
-    fun onSpeed(speed: Double) {
-        val was = gate.snowing
-        if (gate.update(speed, SystemClock.uptimeMillis()) != was) kick()
+        if (redraw && snowAlpha > 0f) invalidate()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
