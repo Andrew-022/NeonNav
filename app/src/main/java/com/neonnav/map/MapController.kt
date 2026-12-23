@@ -6,6 +6,8 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.Choreographer
+import android.view.SurfaceView
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
@@ -119,6 +121,9 @@ class MapController(
     private var northVisible = false
     private var northEnabled = true
 
+    // La nieve de Navidad (Ajustes): copos y escarcha en los bordes, justo encima del dibujo del mapa.
+    private val winter = WinterView(context, isCar)
+
     // El tramo cercano, el punto del borde y la N se recalculan como mucho una vez por fotograma.
     private var overlaysPending = false
     private val overlaysCallback = Choreographer.FrameCallback {
@@ -165,6 +170,16 @@ class MapController(
                 onUserMoved?.invoke()
             }
         }
+        // La nieve, justo encima del dibujo del mapa (la vista donde MapLibre lo pinta): así quedan por
+        // encima de ella los botones de MapLibre, la N y el punto del destino, que se ven siempre bien.
+        (view as? ViewGroup)?.let { group ->
+            val surface = (0 until group.childCount).firstOrNull { group.getChildAt(it).let { c -> c is SurfaceView || c is TextureView } }
+            group.addView(
+                winter,
+                if (surface != null) surface + 1 else group.childCount,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+            )
+        }
         // La N, antes que el punto del destino: si coinciden (destino al norte), el punto queda encima.
         northBadge.visibility = View.INVISIBLE
         (view as? ViewGroup)?.addView(northBadge, FrameLayout.LayoutParams(northBadge.sizePx, northBadge.sizePx))
@@ -190,6 +205,7 @@ class MapController(
         edgeDot.setOnClickListener(null)
         (view as? ViewGroup)?.removeView(edgeDot)
         (view as? ViewGroup)?.removeView(northBadge)
+        (view as? ViewGroup)?.removeView(winter)
         style = null
         onFollowChanged = null
         onUserMoved = null
@@ -314,6 +330,7 @@ class MapController(
     fun onLocation(loc: NavEngine.UserLocation) {
         if (destroyed) return
         lastLocation = loc
+        winter.onSpeed(loc.speed)
         if (!shownLat.isNaN() && loc.onRoute == shownOnRoute &&
             FollowPacing.isJitter(
                 loc.speed, Geo.distance(shownLat, shownLon, loc.lat, loc.lon), loc.accuracy, shownBearing, loc.bearing,
@@ -1026,6 +1043,21 @@ class MapController(
         if (northEnabled == on) return
         northEnabled = on
         requestOverlays()
+    }
+
+    /** Los copos de nieve de Navidad, sí o no (Ajustes). Mientras conduces no nieva igualmente. */
+    fun setSnow(on: Boolean) {
+        winter.snow = on
+    }
+
+    /** La escarcha de Navidad en los bordes del mapa, sí o no (Ajustes). */
+    fun setFrost(on: Boolean) {
+        winter.frost = on
+    }
+
+    /** Dónde van la nieve y la escarcha (px de la vista del mapa); null = en todo el mapa. Ver [WinterView.area]. */
+    fun setWinterArea(area: RectF?) {
+        winter.area = area
     }
 
     /** Coloca (o esconde, si aún no hay mapa o se ha quitado en Ajustes) la N del norte en el borde del mapa. */

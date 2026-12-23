@@ -21,7 +21,8 @@ import kotlin.math.roundToInt
 
 /**
  * Ajustes (el engranaje de los botones de la derecha): lo que se puede quitar del mapa y del coche.
- * Todo viene activado. Cada cambio vale al momento, también en la pantalla del coche.
+ * Todo viene activado, salvo la nieve y la escarcha, que salen solas en Navidad. Cada cambio vale
+ * al momento, también en la pantalla del coche.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -40,6 +41,8 @@ class SettingsActivity : AppCompatActivity() {
         b.btnBack.setOnClickListener { finish() }
 
         bind(b.rowNorth, b.switchNorth, AppSettings.northBadge.value) { AppSettings.northBadge.set(it) }
+        bind(b.rowSnow, b.switchSnow, AppSettings.christmasSnow.value) { AppSettings.christmasSnow.set(it) }
+        bind(b.rowFrost, b.switchFrost, AppSettings.christmasFrost.value) { AppSettings.christmasFrost.set(it) }
         bind(b.rowBars, b.switchBars, AppSettings.healthBars.value) { on ->
             AppSettings.healthBars.set(on)
             showBarsPreview(on)
@@ -82,7 +85,7 @@ class SettingsActivity : AppCompatActivity() {
         val track = ColorStateList(states, intArrayOf(accent, Color.argb(0x1F, 255, 255, 255)))
         val thumb = ColorStateList(states, intArrayOf(onAccent, Color.argb(0x99, 255, 255, 255)))
         val outline = ColorStateList(states, intArrayOf(Color.TRANSPARENT, Color.argb(0x80, 255, 255, 255)))
-        for (s in listOf(b.switchNorth, b.switchBars, b.switchCar)) {
+        for (s in listOf(b.switchNorth, b.switchSnow, b.switchFrost, b.switchBars, b.switchCar)) {
             s.trackTintList = track
             s.thumbTintList = thumb
             s.trackDecorationTintList = outline

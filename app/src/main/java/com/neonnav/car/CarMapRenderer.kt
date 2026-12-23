@@ -95,6 +95,9 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
             // En el coche solo la casa: el coche aparcado no se pinta mientras vas en él.
             launch { NavEngine.places.home.collect { controller?.setSavedSpots(it, null) } }
             launch { AppSettings.northBadge.on.collect { controller?.setNorthEnabled(it) } }
+            // La nieve y la escarcha de Navidad: en el coche solo nieva parado; la escarcha de los bordes se queda.
+            launch { AppSettings.christmasSnow.on.collect { controller?.setSnow(it) } }
+            launch { AppSettings.christmasFrost.on.collect { controller?.setFrost(it) } }
             launch {
                 combine(AppSettings.healthBars.on, NavEngine.themeId) { on, theme -> HealthBars.shownWith(theme, on) }
                     .collect { wanted ->
@@ -170,6 +173,9 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
                 c.setSavedSpots(NavEngine.places.home.value, null)
                 c.setSideMissions(NavEngine.places.favoritesFlow.value)
                 c.setNorthEnabled(AppSettings.northBadge.value)
+                AppSettings.refreshSeason()
+                c.setSnow(AppSettings.christmasSnow.value)
+                c.setFrost(AppSettings.christmasFrost.value)
                 c.applyTheme(NavEngine.currentTheme())
                 c.render(NavEngine.state.value)
                 NavEngine.location.value?.let { c.onLocation(it) }
@@ -229,6 +235,8 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
             layout.bottomCover,
         )
         c.setEdgeAreas(layout.frames.map { RectF(it.left, it.top, it.right, it.bottom) })
+        // La nieve y la escarcha, en lo que se ve del mapa (con la pantalla dividida, hasta la tarjeta de al lado).
+        c.setWinterArea(RectF(0f, 0f, mapRight, surfaceHeight.toFloat()))
     }
 
     companion object {
