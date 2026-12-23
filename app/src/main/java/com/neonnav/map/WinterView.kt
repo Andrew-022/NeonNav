@@ -27,8 +27,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * La Navidad de Ajustes encima del mapa: copos que caen ([snow]) y escarcha con cristales de hielo
- * en los bordes ([frost]), como un cristal helado; cada cosa se pone y se quita por separado. Va
+ * La Navidad de Ajustes encima del mapa: copos que caen ([snow]) y se mueven con el mapa ([moveWithMap]),
+ * y escarcha con cristales de hielo en los bordes ([frost]), como un cristal helado, que se queda quieta en
+ * la pantalla; cada cosa se pone y se quita por separado. Va
  * justo encima del dibujo del mapa y debajo de la N, del punto del destino y de los botones (la pone
  * MapController). No se puede tocar: los toques pasan al mapa. Mientras conduces no nieva (ver
  * [Winter.SnowGate]); la escarcha se queda.
@@ -102,6 +103,33 @@ class WinterView(context: Context, private val isCar: Boolean) : View(context) {
         isClickable = false
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    // La cruz que MapController sigue para mover los copos con el mapa (ver followPoints).
+    private val cross = FloatArray(3)
+
+    /**
+     * Si los copos tienen que seguir al mapa ahora (se ven, o empiezan a verse): entonces, el centro de donde
+     * nieva y el tamaño de la cruz que MapController sigue por el mapa (x, y, lado; px de la vista). Si no, null.
+     */
+    fun followPoints(): FloatArray? {
+        if (bounds.isEmpty || !isAttachedToWindow || !(snowAlpha > 0f || snowing)) return null
+        cross[0] = bounds.exactCenterX()
+        cross[1] = bounds.exactCenterY()
+        cross[2] = min(bounds.width(), bounds.height()) / 4f
+        return cross
+    }
+
+    /**
+     * El mapa se ha movido (lo dice MapController): lo que había en ([cx], [cy]) está ahora en ([x0], [y0]), y
+     * lo que había [u] px a la derecha y [u] px más abajo, en ([x1], [y1]) y ([x2], [y2]); px de la vista. Los
+     * copos se mueven con él, al momento (no esperan al siguiente fotograma de la nieve).
+     */
+    fun moveWithMap(cx: Float, cy: Float, u: Float, x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float) {
+        val ox = bounds.left.toFloat()
+        val oy = bounds.top.toFloat()
+        snowfall.moveWithGround(cx - ox, cy - oy, u, x0 - ox, y0 - oy, x1 - ox, y1 - oy, x2 - ox, y2 - oy)
+        if (snowAlpha > 0f) invalidate()
     }
 
     /** La velocidad de ahora (m/s): yendo en coche deja de nevar. */
@@ -265,7 +293,7 @@ class WinterView(context: Context, private val isCar: Boolean) : View(context) {
                 if (fl.crystal != (pass == 1)) continue
                 val x = fl.drawX(t)
                 val y = fl.y
-                flakePaint.alpha = (fl.alpha * snowAlpha * 255).roundToInt()
+                flakePaint.alpha = (fl.alpha * fl.appear * snowAlpha * 255).roundToInt()
                 if (fl.crystal) {
                     val r = fl.radius
                     box.set(x - r, y - r, x + r, y + r)

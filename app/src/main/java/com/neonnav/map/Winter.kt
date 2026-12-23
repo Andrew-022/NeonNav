@@ -3,6 +3,7 @@ package com.neonnav.map
 import java.time.LocalDate
 import java.time.Month
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
@@ -89,11 +90,17 @@ object Winter {
         var angle = 0f
         var spin = 0f
 
+        /** Cuánto se ve ya, de 0 a 1: los que vuelven a entrar al mover el mapa aparecen poco a poco. */
+        var appear = 1f
+
         /** Dónde se dibuja: con el vaivén de lado a lado. */
         fun drawX(time: Float): Float = x + swayAmp * sin(swayRate * time + phase)
     }
 
-    /** Copos que caen sobre una pantalla: los mueve [step]; al salir por abajo vuelven a caer desde arriba. */
+    /**
+     * Copos que caen sobre una pantalla: los mueve [step]; al salir por abajo vuelven a caer desde arriba. Y
+     * van con el mapa: [moveWithGround] los mueve cuando se arrastra, se gira o se acerca.
+     */
     class Snowfall(seed: Int = 1225) {
         private val random = Random(seed)
         val flakes = ArrayList<Flake>()
@@ -123,6 +130,7 @@ object Winter {
                 f.y += f.fall * dt
                 f.x += wind * (0.4f + 0.6f * f.near) * dt
                 f.angle += f.spin * dt
+                if (f.appear < 1f) f.appear = min(1f, f.appear + dt / APPEAR_S)
                 val margin = f.radius * 2 + f.swayAmp
                 when {
                     f.y - f.radius * 2 > height -> spawn(f, anywhere = false)
@@ -150,8 +158,106 @@ object Winter {
             f.alpha = lerp(0.55f, 0.95f, near)
             f.angle = random.nextFloat() * 60f
             f.spin = lerp(-30f, 30f, random.nextFloat())
+            f.appear = 1f
             f.x = random.nextFloat() * width
-            f.y = if (anywhere) random.nextFloat() * height else -f.radius * 2 - random.nextFloat() * 40f * unit
+            f.y = if (anywhere) random.nextFloat() * height else -f.radius * 2 - random.nextFloat() * SPAWN_ABOVE_DP * unit
+        }
+
+        /**
+         * El mapa se ha movido: lo que había en ([cx], [cy]) está ahora en ([x0], [y0]), y lo que había [u] px
+         * a la derecha y [u] px más abajo, en ([x1], [y1]) y ([x2], [y2]) (px de esta pantalla). Con eso se sabe
+         * cuánto se ha arrastrado, girado y acercado, y los copos se mueven con él: los lejanos, como el suelo;
+         * los cercanos, algo más, como lo que está más cerca de quien mira.
+         *
+         * Para que no se queden huecos: al arrastrar o girar, los que se salen vuelven a entrar por el otro
+         * lado, por donde aparece mapa nuevo; al acercar, los que se salen reaparecen por cualquier sitio, poco
+         * a poco; y al alejar, como se juntan hacia el centro, algunos pasan a los bordes que se quedan vacíos.
+         */
+        fun moveWithGround(cx: Float, cy: Float, u: Float, x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float) {
+            if (width <= 0f || height <= 0f || !(u > 0f)) return
+            // Cómo se ha deformado el suelo: las columnas (a, c) y (b, d) son a dónde han ido los dos lados de la cruz.
+            val a = (x1 - x0) / u
+            val c = (y1 - y0) / u
+            val b = (x2 - x0) / u
+            val d = (y2 - y0) / u
+            val det = a * d - b * c
+            val dx = x0 - cx
+            val dy = y0 - cy
+            // Sin sentido (puntos en el horizonte, o un salto imposible de un fotograma a otro): no se mueven.
+            if (!det.isFinite() || !dx.isFinite() || !dy.isFinite() || abs(det) !in MIN_GROUND_DET..MAX_GROUND_DET) return
+            val scale = sqrt(abs(det))
+            for (f in flakes) {
+                val zoom = scale.pow(ZOOM_DEPTH * f.near)
+                val pan = 1f + PAN_DEPTH * f.near
+                val rx = f.x - cx
+                val ry = f.y - cy
+                var nx = cx + zoom * (a * rx + b * ry) + pan * dx
+                var ny = cy + zoom * (c * rx + d * ry) + pan * dy
+                // Lo que crece esta capa de copos (en superficie): más de 1 al acercar, menos al alejar.
+                var grow = abs(det) * zoom * zoom
+                if (abs(grow - 1f) < GROW_DEAD) grow = 1f
+                val margin = f.radius * 2 + f.swayAmp
+                val left = -margin
+                val right = width + margin
+                val top = -(f.radius * 2 + SPAWN_ABOVE_DP * unit)
+                val bottom = height + f.radius * 2
+                val out = nx < left || nx > right || ny < top || ny > bottom
+                when {
+                    out && grow > 1f -> {
+                        nx = random.nextFloat() * width
+                        ny = random.nextFloat() * height
+                        f.appear = 0f
+                    }
+                    out -> {
+                        nx = wrap(nx, left, right)
+                        ny = wrap(ny, top, bottom)
+                    }
+                    grow < 1f && random.nextFloat() < 1f - grow -> {
+                        uncovered(cx, cy, a, b, c, d, det, zoom, pan * dx, pan * dy)
+                        nx = spot[0]
+                        ny = spot[1]
+                        f.appear = 0f
+                    }
+                }
+                f.x = nx
+                f.y = ny
+            }
+        }
+
+        private val spot = FloatArray(2)
+
+        /**
+         * En [spot], un sitio al azar de lo que el mapa acaba de destapar al alejarse (lo que antes quedaba fuera
+         * de la pantalla) para una capa de copos que se ha deformado con ([a], [b], [c], [d]) (de determinante
+         * [det]) por [zoom] y desplazado ([dx], [dy]); si no se encuentra, uno cualquiera.
+         */
+        private fun uncovered(cx: Float, cy: Float, a: Float, b: Float, c: Float, d: Float, det: Float, zoom: Float, dx: Float, dy: Float) {
+            // El inverso de lo que se ha movido la capa: de dónde viene lo que ahora está en (px, py).
+            val inv = 1f / (det * zoom)
+            repeat(UNCOVER_TRIES) {
+                val px = random.nextFloat() * width
+                val py = random.nextFloat() * height
+                val ex = px - cx - dx
+                val ey = py - cy - dy
+                val qx = cx + inv * (d * ex - b * ey)
+                val qy = cy + inv * (-c * ex + a * ey)
+                if (qx < 0f || qx > width || qy < 0f || qy > height) {
+                    spot[0] = px
+                    spot[1] = py
+                    return
+                }
+            }
+            spot[0] = random.nextFloat() * width
+            spot[1] = random.nextFloat() * height
+        }
+
+        /** [v] dentro de [lo]..[hi], dando la vuelta: lo que sale por un lado entra por el otro. */
+        private fun wrap(v: Float, lo: Float, hi: Float): Float {
+            val span = hi - lo
+            if (span <= 0f) return v
+            var r = (v - lo) % span
+            if (r < 0f) r += span
+            return lo + r
         }
     }
 
@@ -339,6 +445,22 @@ object Winter {
     const val MAX_FROST_SHARE = 0.16f
 
     private const val CRYSTAL_NEAR = 0.78f
+
+    /** Cuánto más rápido que el suelo se mueven al arrastrar el mapa los copos más cercanos (los lejanos, igual). */
+    const val PAN_DEPTH = 0.35f
+
+    /** Y cuánto más se abren o se juntan al acercar o alejar (como potencia del zoom). */
+    const val ZOOM_DEPTH = 0.6f
+
+    /** Segundos que tarda en verse del todo un copo que vuelve a entrar al mover el mapa. */
+    const val APPEAR_S = 0.4f
+
+    /** Hasta cuánto por encima de la pantalla nacen los copos que van a entrar cayendo, en dp. */
+    private const val SPAWN_ABOVE_DP = 40f
+    private const val MIN_GROUND_DET = 0.05f
+    private const val MAX_GROUND_DET = 20f
+    private const val GROW_DEAD = 0.002f
+    private const val UNCOVER_TRIES = 64
     private const val NOISE_SCALE = 4f
     private const val FERN_SPACING_DP = 34f
     private const val STAR_SPACING_DP = 15f
