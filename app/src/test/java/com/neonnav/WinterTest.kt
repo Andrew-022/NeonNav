@@ -17,8 +17,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
 
 /** La nieve y la escarcha de Navidad: cuándo salen, cuándo nieva, cómo caen los copos y dónde va la escarcha. */
 @RunWith(RobolectricTestRunner::class)
@@ -202,6 +207,71 @@ class WinterTest {
             assertTrue(f.x >= -margin - 1f && f.x <= 1080f + margin + 1f)
             assertTrue(f.y >= -f.radius * 2 - 40f * unit - 1f && f.y <= 2400f + f.radius * 2 + 1f)
         }
+    }
+
+    @Test
+    fun theFlakesMoveWithTheMap() {
+        val unit = 2.625f
+        val w = 1080f
+        val h = 2400f
+        val snow = Winter.Snowfall()
+        snow.resize(w, h, unit)
+        val n = snow.flakes.size
+        val cx = w / 2
+        val cy = h / 2
+        val u = 270f
+        // Mueve el mapa: lo arrastra (dx, dy), lo acerca (scale) y lo gira (turn) alrededor del centro.
+        fun move(dx: Float = 0f, dy: Float = 0f, scale: Float = 1f, turn: Double = 0.0) {
+            val cs = cos(turn).toFloat() * scale
+            val sn = sin(turn).toFloat() * scale
+            snow.moveWithGround(cx, cy, u, cx + dx, cy + dy, cx + dx + u * cs, cy + dy + u * sn, cx + dx - u * sn, cy + dy + u * cs)
+        }
+        fun allInside() = snow.flakes.all { f ->
+            val margin = f.radius * 2 + f.swayAmp
+            f.x >= -margin - 0.01f && f.x <= w + margin + 0.01f &&
+                f.y >= -(f.radius * 2 + 40f * unit) - 0.01f && f.y <= h + f.radius * 2 + 0.01f
+        }
+
+        // Arrastrar 60 px a la derecha: los lejanos se mueven como el suelo y los cercanos algo más; los que se
+        // salen por la derecha vuelven a entrar por la izquierda, a la misma altura, sin aparecer de golpe.
+        val before = snow.flakes.map { it.x to it.y }
+        move(dx = 60f)
+        var wrapped = 0
+        snow.flakes.forEachIndexed { i, f ->
+            val (x, y) = before[i]
+            assertEquals(y, f.y, 0.01f)
+            val moved = f.x - x
+            if (moved < 0f) wrapped++ else assertEquals(60f * (1f + Winter.PAN_DEPTH * f.near), moved, 0.01f)
+        }
+        assertTrue("$wrapped vuelven a entrar", wrapped in 1 until n / 4)
+        assertEquals(n, snow.flakes.size)
+        assertTrue(allInside())
+        assertTrue(snow.flakes.all { it.appear == 1f })
+
+        // Girar un cuarto de vuelta, poco a poco: siguen todos dentro.
+        repeat(18) { move(turn = PI / 36) }
+        assertTrue(allInside())
+
+        // Alejar mucho (a la mitad): no se amontonan en el centro; siguen por toda la pantalla.
+        repeat(30) { move(scale = 0.5f.pow(1f / 30)) }
+        val outer = snow.flakes.count { abs(it.x - cx) > w * 0.3f || abs(it.y - cy) > h * 0.3f }
+        assertTrue("$outer de $n por fuera del centro", outer > n * 0.4f)
+        assertTrue(allInside())
+
+        // Acercar mucho (al doble): los que se salen reaparecen dentro, poco a poco.
+        repeat(30) { move(scale = 2f.pow(1f / 30)) }
+        assertTrue(allInside())
+        val middle = snow.flakes.count { abs(it.x - cx) < w * 0.3f && abs(it.y - cy) < h * 0.3f }
+        assertTrue("$middle de $n en el centro", middle > n * 0.15f)
+        assertTrue(snow.flakes.any { it.appear < 1f })
+        snow.step(Winter.APPEAR_S)
+        assertTrue(snow.flakes.all { it.appear == 1f })
+
+        // Datos sin sentido (los tres puntos en el mismo sitio, o sin número): no se mueven.
+        val still = snow.flakes.map { it.x to it.y }
+        snow.moveWithGround(cx, cy, u, cx, cy, cx, cy, cx, cy)
+        snow.moveWithGround(cx, cy, u, Float.NaN, cy, cx + u, cy, cx, cy + u)
+        assertEquals(still, snow.flakes.map { it.x to it.y })
     }
 
     @Test

@@ -162,9 +162,11 @@ class MapController(
         map.addOnCameraMoveListener {
             updatePlayer()
             requestOverlays()
+            followSnow()
         }
         map.addOnCameraIdleListener {
             requestOverlays()
+            followSnow()
             if (movedByHand) {
                 movedByHand = false
                 onUserMoved?.invoke()
@@ -1058,6 +1060,40 @@ class MapController(
     /** Dónde van la nieve y la escarcha (px de la vista del mapa); null = en todo el mapa. Ver [WinterView.area]. */
     fun setWinterArea(area: RectF?) {
         winter.area = area
+    }
+
+    // Los copos van con el mapa: el suelo que había bajo tres puntos de donde nieva (el centro, a la derecha
+    // y abajo) la última vez que se movió, y esos tres puntos (centro y lado de la cruz, px de la vista).
+    private var snowGround: Array<LatLng>? = null
+    private var snowCx = 0f
+    private var snowCy = 0f
+    private var snowU = 0f
+
+    /**
+     * Mueve los copos con el mapa (al arrastrarlo, girarlo o acercarlo): mira dónde ha quedado ahora el suelo
+     * que había bajo la cruz la última vez. Solo mientras se ven copos: si no, no gasta nada.
+     */
+    private fun followSnow() {
+        val cross = winter.followPoints()
+        if (cross == null) {
+            snowGround = null
+            return
+        }
+        val projection = map.projection
+        snowGround?.let { ground ->
+            val p0 = projection.toScreenLocation(ground[0])
+            val p1 = projection.toScreenLocation(ground[1])
+            val p2 = projection.toScreenLocation(ground[2])
+            winter.moveWithMap(snowCx, snowCy, snowU, p0.x, p0.y, p1.x, p1.y, p2.x, p2.y)
+        }
+        snowCx = cross[0]
+        snowCy = cross[1]
+        snowU = cross[2]
+        snowGround = arrayOf(
+            projection.fromScreenLocation(PointF(snowCx, snowCy)),
+            projection.fromScreenLocation(PointF(snowCx + snowU, snowCy)),
+            projection.fromScreenLocation(PointF(snowCx, snowCy + snowU)),
+        )
     }
 
     /** Coloca (o esconde, si aún no hay mapa o se ha quitado en Ajustes) la N del norte en el borde del mapa. */

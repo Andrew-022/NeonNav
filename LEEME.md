@@ -119,7 +119,10 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   al momento, también en la pantalla del coche, y se guarda para la próxima vez.
 - **N de norte**: la N del borde del mapa, en el móvil y en el coche.
 - **Nieve de Navidad** y **Escarcha en los bordes**, cada una por su lado: copos que caen sobre el
-  mapa, y escarcha con cristales de hielo en los bordes, en el móvil y en el coche. Van encima del
+  mapa, y escarcha con cristales de hielo en los bordes, en el móvil y en el coche. Los copos van
+  con el mapa: al arrastrarlo, girarlo o acercarlo se mueven con él, los lejanos como el suelo y
+  los cercanos algo más, y los que se salen vuelven a entrar por donde aparece mapa nuevo; la
+  escarcha se queda quieta en la pantalla, como en un cristal helado. Van encima del
   mapa y debajo de los botones, la N y el punto del destino, y no se pueden tocar (los toques pasan
   al mapa). Mientras conduces no nieva (la escarcha se queda): en el móvil deja de nevar a más de
   unos 14 km/h, y en el coche a más de unos 9 km/h y vuelve tras 5 segundos parado. Las dos salen

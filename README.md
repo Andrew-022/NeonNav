@@ -36,7 +36,9 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
   estilo GTA V, debajo del mapa salen las barras de vida, blindaje y estamina, como en el radar del
   juego.
 - **Nieve de Navidad**: del 1 de diciembre al 6 de enero caen copos sobre el mapa y los bordes se
-  cubren de escarcha, en el móvil y en el coche. Mientras conduces no nieva: solo queda la escarcha.
+  cubren de escarcha, en el móvil y en el coche. Los copos van con el mapa: al arrastrarlo, girarlo
+  o acercarlo se mueven con él (los más cercanos, algo más), como si nevara sobre la ciudad; la
+  escarcha se queda quieta, como en un cristal. Mientras conduces no nieva: solo queda la escarcha.
 - **Ajustes**: la N, la nieve, la escarcha, esas barras y apuntar dónde aparcas se pueden quitar
   (todo viene activado, salvo la nieve y la escarcha fuera de Navidad).
 - **Fichas de Google** (opcional): con una clave de Google propia, la ficha de cada sitio trae
