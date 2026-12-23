@@ -139,7 +139,7 @@ class WinterTest {
         assertTrue(snow.value)
         assertTrue(frost.value)
 
-        // En el mapa: nieva con los copos puestos, haya escarcha o no; y yendo en coche, no.
+        // En el mapa: nieva con los copos puestos, haya escarcha o no (también conduciendo: no depende de la velocidad).
         val view = WinterView(app, isCar = false)
         view.frost = true
         assertFalse(view.snowing)
@@ -147,34 +147,6 @@ class WinterTest {
         assertTrue(view.snowing)
         view.frost = false
         assertTrue(view.snowing)
-        view.onSpeed(13.9)
-        assertFalse(view.snowing)
-    }
-
-    @Test
-    fun itStopsSnowingWhileDrivingAndSnowsAgainWhenStopped() {
-        val phone = Winter.SnowGate.phone()
-        // Sin velocidad conocida, nieva; andando y corriendo, también.
-        assertTrue(phone.snowing)
-        assertTrue(phone.update(1.4, 0))
-        assertTrue(phone.update(3.0, 1_000))
-        // En coche a 50 km/h, no; despacio, sigue sin nevar.
-        assertFalse(phone.update(13.9, 2_000))
-        assertFalse(phone.update(3.0, 3_000))
-        // Parado vuelve a nevar, tras 2 s.
-        assertFalse(phone.update(0.0, 4_000))
-        assertFalse(phone.update(0.0, 5_000))
-        assertTrue(phone.update(0.0, 6_000))
-
-        // En el coche, a 11 km/h ya no nieva, y vuelve a nevar tras 5 s parado del todo.
-        val car = Winter.SnowGate.car()
-        assertFalse(car.update(3.0, 0))
-        assertFalse(car.update(0.5, 1_000))
-        // Se mueve un poco (como en un atasco): la espera empieza de nuevo.
-        assertFalse(car.update(1.5, 3_000))
-        assertFalse(car.update(0.0, 4_000))
-        assertFalse(car.update(0.0, 8_000))
-        assertTrue(car.update(0.0, 9_000))
     }
 
     @Test
@@ -272,6 +244,35 @@ class WinterTest {
         snow.moveWithGround(cx, cy, u, cx, cy, cx, cy, cx, cy)
         snow.moveWithGround(cx, cy, u, Float.NaN, cy, cx + u, cy, cx, cy + u)
         assertEquals(still, snow.flakes.map { it.x to it.y })
+    }
+
+    @Test
+    fun itKeepsSnowingAllOverTheScreenWhileDrivingForward() {
+        val unit = 2.625f
+        val w = 1080f
+        val h = 2400f
+        val snow = Winter.Snowfall()
+        snow.resize(w, h, unit)
+        val n = snow.flakes.size
+        val cx = w / 2
+        val cy = h / 2
+        val u = 270f
+        // Avanzando con el mapa inclinado, el suelo se abre hacia abajo y hacia los lados desde un punto por
+        // encima de la pantalla (el horizonte): cada fotograma, todo se aleja de él un poco. 20 s a 30 fps.
+        val vy = -0.3f * h
+        val k = 1.003f
+        repeat(600) {
+            snow.step(1f / 30)
+            val y0 = vy + k * (cy - vy)
+            snow.moveWithGround(cx, cy, u, cx, y0, cx + k * u, y0, cx, y0 + k * u)
+        }
+        // Siguen todos, y repartidos: arriba, en medio y abajo.
+        assertEquals(n, snow.flakes.size)
+        val thirds = IntArray(3)
+        for (f in snow.flakes) {
+            if (f.y in 0f..h) thirds[min(2, (f.y / (h / 3)).toInt())]++
+        }
+        for ((i, count) in thirds.withIndex()) assertTrue("tercio $i: $count de $n", count > n * 0.18f)
     }
 
     @Test

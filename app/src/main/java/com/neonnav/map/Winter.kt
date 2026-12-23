@@ -15,8 +15,8 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * La nieve de Navidad de los mapas (la pinta WinterView): cuándo sale sola, cuándo nieva (no
- * mientras conduces), cómo caen los copos y la forma de la escarcha de los bordes. Es dibujo propio,
+ * La nieve de Navidad de los mapas (la pinta WinterView): cuándo sale sola, cómo caen los copos (también
+ * mientras conduces) y cómo se mueven con el mapa, y la forma de la escarcha de los bordes. Es dibujo propio,
  * hecho con números al azar de semilla fija: para un mismo tamaño de pantalla sale siempre igual.
  */
 object Winter {
@@ -24,46 +24,6 @@ object Winter {
     /** Navidad: del 1 de diciembre al 6 de enero (Reyes), los dos incluidos. */
     fun isChristmas(date: LocalDate): Boolean =
         date.month == Month.DECEMBER || (date.month == Month.JANUARY && date.dayOfMonth <= 6)
-
-    // ------------------------------------------------------------------ Cuándo nieva
-
-    /**
-     * Si nieva: no mientras vas en coche, para no distraer (la escarcha sí se queda). Deja de nevar
-     * en cuanto vas a más de [stopAbove] m/s y vuelve cuando llevas [resumeAfterMs] ms por debajo de
-     * [resumeBelow]. Sin velocidad conocida, nieva.
-     */
-    class SnowGate(private val stopAbove: Double, private val resumeBelow: Double, private val resumeAfterMs: Long) {
-        var snowing = true
-            private set
-        private var slowSince = NEVER
-
-        /** Llega la velocidad [speed] (m/s) en el momento [nowMs]. Devuelve si nieva. */
-        fun update(speed: Double, nowMs: Long): Boolean {
-            when {
-                speed > stopAbove -> {
-                    snowing = false
-                    slowSince = NEVER
-                }
-                speed < resumeBelow -> if (!snowing) {
-                    if (slowSince == NEVER) slowSince = nowMs
-                    if (nowMs - slowSince >= resumeAfterMs) snowing = true
-                }
-                // Entre las dos: sigue como estaba, pero la espera para volver a nevar empieza de nuevo.
-                else -> slowSince = NEVER
-            }
-            return snowing
-        }
-
-        companion object {
-            private const val NEVER = Long.MIN_VALUE
-
-            /** En el móvil nieva también andando o corriendo; a más de ~14 km/h deja de nevar. */
-            fun phone() = SnowGate(stopAbove = 4.0, resumeBelow = 2.5, resumeAfterMs = 2_000)
-
-            /** En el coche solo nieva parado: a más de ~9 km/h deja de nevar, y vuelve tras 5 s quieto. */
-            fun car() = SnowGate(stopAbove = 2.5, resumeBelow = 1.0, resumeAfterMs = 5_000)
-        }
-    }
 
     // ------------------------------------------------------------------ Los copos
 
