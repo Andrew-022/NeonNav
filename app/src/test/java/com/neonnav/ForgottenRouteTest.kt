@@ -66,6 +66,20 @@ class ForgottenRouteTest {
     }
 
     @Test
+    fun approximatePositionsOnlyCountIfYouReallyMove() {
+        val f = ForgottenRoute()
+        f.reset(0)
+        f.moved(home, 0)
+        // En casa y sin GPS, las antenas dan sitios a cientos de metros: sigues sin moverte.
+        for (t in 1..19) f.moved(south(if (t % 2 == 0) 600.0 else -500.0), t * min, doubt = 800.0)
+        assertTrue(f.isForgotten(20 * min, inCar = false))
+        // En marcha, en cambio, cada vez estás más lejos: la ruta sigue.
+        f.reset(20 * min)
+        for (t in 1..60) f.moved(south(t * 800.0), (20 + t) * min, doubt = 800.0)
+        assertFalse(f.isForgotten(80 * min, inCar = false))
+    }
+
+    @Test
     fun theVoiceSaysHowLong() {
         assertEquals("Ruta terminada: llevabas 20 minutos sin moverte.", ForgottenRoute().farewell())
         assertEquals("Ruta terminada: llevabas 1 minuto sin moverte.", ForgottenRoute(limitMs = 60_000L).farewell())

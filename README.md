@@ -16,7 +16,8 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 ## Qué hace
 
 - **Navegación paso a paso**, con voz en español. Sigue guiando con la pantalla apagada o con otra
-  app delante.
+  app delante. Si el ahorro de batería del móvil va a apagar el GPS con la pantalla (pasa en los
+  Samsung), avisa antes.
 - **El destino y el norte en el borde**: si el destino no cabe en pantalla, un punto en el borde
   dice hacia dónde está; una **N** marca el norte.
 - **Búsqueda como en Google Maps**: por tipo (comida, cafeterías, gasolineras, farmacias…) o por

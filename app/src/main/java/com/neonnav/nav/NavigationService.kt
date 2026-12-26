@@ -14,6 +14,8 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -40,8 +42,11 @@ class NavigationService : Service() {
     private var lastStartId = 0
     private var shown: Content? = null
 
-    /** Lo que dice la notificación: la ruta o, con [vehicle], lo de ese vehículo. */
-    private data class Content(val title: String, val text: String, val vehicle: Vehicle.Kind? = null)
+    /**
+     * Lo que dice la notificación: la ruta o, con [vehicle], lo de ese vehículo. [noGps]: el ahorro de batería
+     * deja la ruta sin GPS con la pantalla apagada, y eso va lo primero.
+     */
+    private data class Content(val title: String, val text: String, val vehicle: Vehicle.Kind? = null, val noGps: Boolean = false)
 
     private val bluetoothChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -49,8 +54,26 @@ class NavigationService : Service() {
         }
     }
 
+    /** La pantalla y el ahorro de batería, que pueden dejar la ruta sin GPS. */
+    private val powerChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> NavEngine.onScreenOff()
+                Intent.ACTION_USER_PRESENT -> NavEngine.onUnlocked()
+                else -> BatterySaver.refresh()
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        val power = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
+        // También «exported»: que se ha desbloqueado lo dice la interfaz de Android, que es otra app. Estos avisos
+        // solo los puede mandar Android.
+        ContextCompat.registerReceiver(this, powerChanges, power, ContextCompat.RECEIVER_EXPORTED)
         // «Exported»: el aviso no lo manda el sistema en sí, sino la app de Bluetooth de Android.
         ContextCompat.registerReceiver(this, bluetoothChanges, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
     }
@@ -83,7 +106,8 @@ class NavigationService : Service() {
             val s = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             scope = s
             s.launch {
-                combine(NavEngine.state, NavEngine.vehicles.all, VehicleTracker.locating) { _, _, _ -> }.collect { refresh() }
+                combine(NavEngine.state, NavEngine.vehicles.all, VehicleTracker.locating, BatterySaver.cutsGps, NavEngine.inCar) { _, _, _, _, _ -> }
+                    .collect { refresh() }
             }
         }
         refresh()
@@ -93,6 +117,7 @@ class NavigationService : Service() {
     override fun onDestroy() {
         running = false
         unregisterReceiver(bluetoothChanges)
+        unregisterReceiver(powerChanges)
         scope?.cancel()
         scope = null
         super.onDestroy()
@@ -115,7 +140,11 @@ class NavigationService : Service() {
         val st = NavEngine.state.value
         if (st is NavEngine.State.Navigating) {
             val p = st.progress
-            return Content(st.destination.name, "${Format.distance(p.distanceRemaining)} · llegada ${Format.clock(p.timeRemaining)}")
+            return Content(
+                st.destination.name,
+                "${Format.distance(p.distanceRemaining)} · llegada ${Format.clock(p.timeRemaining)}",
+                noGps = BatterySaver.cutsGps.value && !NavEngine.inCar.value,
+            )
         }
         val vehicles = NavEngine.vehicles.all.value
         vehicles.firstOrNull { it.id in VehicleTracker.locating.value }?.let { return locating(it) }
@@ -166,15 +195,16 @@ class NavigationService : Service() {
         )
         // Con el móvil bloqueado y el contenido sensible oculto (ajuste de Android), la distancia y la
         // llegada sin el nombre del destino, que puede ser la casa de alguien.
+        val text = if (c.noGps) getString(R.string.saver_notification) else c.text
         val locked = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_nav)
             .setContentTitle("NeonNav")
-            .setContentText(c.text)
+            .setContentText(text)
             .build()
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_nav)
             .setContentTitle(c.title)
-            .setContentText(c.text)
+            .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
@@ -182,6 +212,13 @@ class NavigationService : Service() {
             .setPublicVersion(locked)
             .setContentIntent(VehicleNotifications.openApp(this))
             .addAction(0, "Terminar", end)
+            .apply {
+                if (c.noGps) {
+                    setStyle(NotificationCompat.BigTextStyle().bigText("$text\n${c.text}"))
+                    val settings = Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addAction(0, getString(R.string.saver_off), PendingIntent.getActivity(this@NavigationService, 2, settings, PendingIntent.FLAG_IMMUTABLE))
+                }
+            }
             .build()
     }
 

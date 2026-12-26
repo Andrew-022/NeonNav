@@ -405,6 +405,14 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - En marcha, la flecha da 60 pasos por segundo en el móvil y 30 en el coche (Android Auto manda
   la pantalla del coche como vídeo, a unas 30 imágenes por segundo). El mapa no pinta más de 60
   imágenes por segundo en el móvil ni de 40 en el coche; antes llegaba a 90-130.
+- **El ahorro de batería del móvil puede dejarte sin indicaciones.** En algunos móviles, como los
+  Samsung, apaga el GPS en cuanto se apaga la pantalla, también a la app que te está guiando, y
+  ninguna app lo puede evitar. Con Android Auto no pasa. NeonNav lo avisa en el panel de la ruta
+  (tócalo para ir a quitarlo), en la notificación, con el botón **Quitar el ahorro**, y por voz al
+  bloquear el móvil (salvo en silencio). Sin el ahorro, o con la pantalla encendida, guía como siempre.
+- Sin GPS, por eso o en un túnel, el móvil solo da posiciones aproximadas, de las antenas y las
+  wifis, que fallan cientos de metros. NeonNav no las usa para guiar: el cartel dice **Sin GPS**, la
+  flecha espera donde estaba y la ruta sigue en cuanto vuelve la señal.
 - Mientras navegas, el GPS va cada segundo aunque la app no se vea: es lo que más gasta. Si una
   ruta se queda puesta sin querer:
   - su notificación sale arriba en la cortina (sin sonido) con el botón **Terminar**;
@@ -667,6 +675,10 @@ la velocidad y el rumbo se pueden quitar. Para «conducir», mándala cada segun
 siguiente. La segunda vuelve al GPS de verdad, igual que cerrar NeonNav del todo. Solo la acepta
 adb: las demás apps del móvil no pueden mandarla. La captura del radar y las del coche del README
 se hicieron así, con NeonNav abierta.
+
+Con `--ef precision 600`, esa posición simulada es aproximada (600 m), como las de las antenas. Y para
+ver cómo llega el GPS de verdad, por ejemplo con la pantalla apagada, `--ez registro true` apunta en
+logcat, como `NeonNavGps`, la precisión de cada posición y cuánto tarda (nunca dónde es).
 
 ## 9. Instalarla desde Google Play (pruebas internas)
 

@@ -2,8 +2,11 @@ package com.neonnav
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -13,6 +16,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.KeyEvent
@@ -67,6 +72,7 @@ import com.neonnav.model.Bounds
 import com.neonnav.model.Destination
 import com.neonnav.model.LatLon
 import com.neonnav.nav.AppSettings
+import com.neonnav.nav.BatterySaver
 import com.neonnav.nav.ManeuverIcons
 import com.neonnav.nav.NavEngine
 import com.neonnav.nav.SoundMode
@@ -356,6 +362,8 @@ class MainActivity : AppCompatActivity() {
                 launch { NavEngine.state.collect { renderState(it) } }
                 launch { NavEngine.location.filterNotNull().collect { mapController?.onLocation(it) } }
                 launch { NavEngine.radarList.collect { mapController?.showRadars() } }
+                launch { NavEngine.gpsLost.collect { (NavEngine.state.value as? NavEngine.State.Navigating)?.let(::bindBanner) } }
+                launch { combine(BatterySaver.cutsGps, NavEngine.inCar) { _, _ -> }.collect { updateSaverNotice() } }
                 launch {
                     NavEngine.missions.missions.collect { list ->
                         mapController?.setMissions(list)
@@ -411,8 +419,16 @@ class MainActivity : AppCompatActivity() {
     // sin verse, no lo usa. Al navegar, NavEngine lo sigue usando igualmente.
     private val gpsWhileResumed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
+    /** El ahorro de batería también se quita y se pone desde la cortina, sin salir de aquí. */
+    private val saverChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            BatterySaver.refresh()
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        ContextCompat.registerReceiver(this, saverChanges, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         // La nieve y la escarcha salen y se van solas con la Navidad, aunque la app siga abierta de un día para otro.
         AppSettings.refreshSeason()
         b.mapView.onStart()
@@ -432,6 +448,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        unregisterReceiver(saverChanges)
         soundMenu.close()
         if (!gpsWhileResumed) NavEngine.releaseLocation("phone")
         b.mapView.onStop()
@@ -1688,6 +1705,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupButtons() {
         b.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        b.panelSaver.setOnClickListener { openBatterySaver() }
         b.btnTheme.setOnClickListener {
             toast("Estilo: ${NavEngine.cycleTheme()}")
         }
@@ -1840,10 +1858,7 @@ class MainActivity : AppCompatActivity() {
             is NavEngine.State.Preview -> bindPreviewPanel(st)
             is NavEngine.State.Navigating -> {
                 val p = st.progress
-                val m = st.route.maneuvers.getOrNull(p.maneuverIndex)
-                b.bannerIcon.setImageResource(ManeuverIcons.forType(m?.type ?: 8))
-                b.bannerDistance.text = Format.distance(p.distanceToManeuver)
-                b.bannerText.text = if (st.rerouting) "Recalculando ruta…" else m?.instruction.orEmpty()
+                bindBanner(st)
                 b.bottomPanel.isVisible = true
                 b.panelTitle.text = "${Format.duration(p.timeRemaining)} · ${Format.distance(p.distanceRemaining)}"
                 b.panelSubtitle.text = "Llegada ${Format.clock(p.timeRemaining)} · ${st.destination.name}"
@@ -1856,9 +1871,35 @@ class MainActivity : AppCompatActivity() {
             }
             is NavEngine.State.Arrived -> bindArrivedPanel(st)
         }
+        updateSaverNotice()
         updateMapPadding()
         missionsUi.onStateChanged(st)
         updateSpotButtons()
+    }
+
+    /** El cartel con la próxima maniobra. Sin GPS, la distancia que se sabía ya no vale. */
+    private fun bindBanner(st: NavEngine.State.Navigating) {
+        val p = st.progress
+        val m = st.route.maneuvers.getOrNull(p.maneuverIndex)
+        b.bannerIcon.setImageResource(ManeuverIcons.forType(m?.type ?: 8))
+        b.bannerDistance.text = if (NavEngine.gpsLost.value) getString(R.string.no_gps) else Format.distance(p.distanceToManeuver)
+        b.bannerText.text = if (st.rerouting) "Recalculando ruta…" else m?.instruction.orEmpty()
+    }
+
+    /** Antes de salir y durante la ruta, si con la pantalla apagada se va a quedar sin GPS. En el coche no pasa. */
+    private fun updateSaverNotice() {
+        val st = NavEngine.state.value
+        val routing = st is NavEngine.State.Preview || st is NavEngine.State.Navigating
+        b.panelSaver.isVisible = routing && BatterySaver.cutsGps.value && !NavEngine.inCar.value
+    }
+
+    /** En una ventana aparte: si a los ajustes del móvil les pasa algo, que no se lleven NeonNav por delante. */
+    private fun openBatterySaver() {
+        try {
+            startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     /** Vuelve a pintar el panel de la ruta (si su destino cambia de misión, casa o vehículo aparcado). */

@@ -21,12 +21,15 @@ class ForgottenRoute(var limitMs: Long = LIMIT_MS) {
         since = now
     }
 
-    /** Una posición nueva: si te has alejado más de [RADIUS_M] metros de donde estabas, vuelve a contar. */
-    fun moved(p: LatLon, now: Long) {
+    /**
+     * Una posición nueva: si te has alejado más de [RADIUS_M] metros de donde estabas, vuelve a contar. Las
+     * aproximadas bailan mucho sin que te muevas: esas, solo si te alejas además los metros de [doubt].
+     */
+    fun moved(p: LatLon, now: Long, doubt: Double = 0.0) {
         val a = anchor
         if (a == null) {
             anchor = p
-        } else if (Geo.distance(a, p) > RADIUS_M) {
+        } else if (Geo.distance(a, p) > RADIUS_M + doubt) {
             anchor = p
             since = now
         }

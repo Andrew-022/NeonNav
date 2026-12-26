@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.location.Location
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
@@ -327,6 +328,41 @@ class VehiclesTest {
         fix(park)
         idle()
         assertAt(park, now(id).parked)
+    }
+
+    @Test
+    fun whenTheSaverCutsTheGpsAnOldPositionIsNotWhereYouParked() {
+        val id = moto().id
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        NavEngine.setStateForTest(navigatingTo(Destination("Plaza de la Feria", "", square.lat, square.lon)))
+        NavEngine.acquireLocation("phone")
+        val power = shadowOf(app.getSystemService(PowerManager::class.java))
+        for (saver in listOf(false, true)) {
+            NavEngine.vehicles.update(id) { it.copy(parked = null) }
+            bluetooth(connected = true)
+            startService(Intent(app, NavigationService::class.java))
+            fix(square)
+            // Cinco minutos sin una sola posición, con la pantalla apagada, y te bajas.
+            power.setIsInteractive(false)
+            power.setIsPowerSaveMode(saver)
+            power.setLocationPowerSaveMode(PowerManager.LOCATION_MODE_GPS_DISABLED_WHEN_SCREEN_OFF)
+            ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
+            bluetooth(connected = false)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30))
+            if (saver) {
+                // Ibas en marcha sin GPS: a saber dónde estás. Se pregunta.
+                assertNull(now(id).parked)
+                assertTrue(titles().toString(), titles().any { it.startsWith("¿Has dejado aquí") })
+            } else {
+                // Un garaje: donde se perdió la señal.
+                assertAt(square, now(id).parked)
+            }
+            service?.destroy()
+            service = null
+            ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
+        }
+        power.setIsPowerSaveMode(false)
+        power.setIsInteractive(true)
     }
 
     @Test
