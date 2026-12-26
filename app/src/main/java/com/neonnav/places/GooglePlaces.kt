@@ -71,7 +71,7 @@ object GooglePlaces {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>?): Boolean = size > 300
     }
 
-    /** Se llama al arrancar la app. Sin clave no hace nada. */
+    /** Se llama al abrir NeonNav en el móvil. Sin clave no hace nada. */
     fun init(context: Context) {
         if (!configured || client != null) return
         try {

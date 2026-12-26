@@ -17,11 +17,13 @@ import com.google.android.gms.location.Priority
  * ve un mapa (la app en pantalla o el coche conectado) o se navega: NavEngine.acquireLocation.
  */
 class LocationSource(context: Context, private val onLocation: (Location) -> Unit) {
-    private val client = LocationServices.getFusedLocationProviderClient(context.applicationContext)
+    private val client by lazy { LocationServices.getFusedLocationProviderClient(context.applicationContext) }
     // Tampoco más de una por segundo si otra app pide el GPS más a menudo: cada posición mueve la flecha.
-    private val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
-        .setMinUpdateIntervalMillis(1000L)
-        .build()
+    private val request by lazy {
+        LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+            .setMinUpdateIntervalMillis(1000L)
+            .build()
+    }
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             result.lastLocation?.let(onLocation)

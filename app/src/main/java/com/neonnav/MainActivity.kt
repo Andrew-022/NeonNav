@@ -92,6 +92,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.maplibre.android.MapLibre
 import org.maplibre.android.geometry.LatLng
 import java.time.LocalDateTime
 import kotlin.math.max
@@ -234,6 +235,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        // Fichas de Google: solo si al compilar se puso una clave. Antes de super, que al volver a crear la
+        // pantalla trae las que hubiera.
+        GooglePlaces.init(this)
+        App.refreshGoogleFavorites(this)
+        MapLibre.getInstance(this)
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
