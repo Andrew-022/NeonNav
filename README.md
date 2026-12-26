@@ -32,8 +32,9 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
   coche.
 - **Tu moto u otro coche**: elige su dispositivo Bluetooth (el casco, el manos libres…). Al
   conectarse, te has subido; al desconectarse, queda aparcado en el mapa, con su icono.
-- **Radares**: los radares fijos y de tramo de toda España en el mapa, con aviso sonoro y por voz al
-  acercarte en el sentido que vigilan, otro justo antes de pasar, y tu velocidad media en los tramos.
+- **Radares**: los radares fijos y de tramo de toda España en el mapa, con una tarjeta al acercarte en
+  el sentido que vigilan y tu velocidad media en los tramos. Con una ruta puesta, además, un aviso
+  sonoro y por voz, y otro justo antes de pasar.
 - **Qué se oye**: indicaciones completas, solo los radares o nada, como en Google Maps, desde el
   altavoz del mapa, en el móvil y en el coche.
 - **Android Auto**: el mismo mapa, las búsquedas y las misiones en la pantalla del coche. Con el

@@ -263,7 +263,7 @@ class RadarTest {
     // ------------------------------------------------------------------ Con el motor y el coche
 
     @Test
-    fun theEngineWarnsAndSpeaksForARealRadar() {
+    fun theEngineWarnsForARealRadar() {
         // GC-1, km 15,3, hacia Las Palmas (rumbo 10°).
         val radar = NavEngine.radars.first { it.label == "GC-1 · km 15,3" }
         val from = move(radar.lat, radar.lon, 190.0, 1000.0)
@@ -276,7 +276,8 @@ class RadarTest {
         }
         assertNotNull("Debe avisar", seen)
         assertEquals(radar.id, seen!!.radar.id)
-        assertTrue(spoken.toString(), spoken.any { it.startsWith("Radar a") && it.endsWith("límite 100.") })
+        // (Lo que se oye, y que haga falta una ruta, en SoundTest.)
+        assertTrue(spoken.toString(), spoken.isEmpty())
     }
 
     @Test

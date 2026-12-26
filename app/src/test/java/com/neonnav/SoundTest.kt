@@ -101,6 +101,18 @@ class SoundTest {
     }
 
     @Test
+    fun withoutARouteRadarsAreSeenButNotHeard() {
+        for (mode in SoundMode.entries) {
+            assertTrue("La tarjeta sale igual", listen(mode, withRoute = false))
+            assertEquals(mode.title, emptyList<String>(), sounds + spoken)
+        }
+        // El de muestra, al elegir «Solo radares» en el menú, sí: es para saber cómo suena.
+        NavEngine.setSound(SoundMode.RADARS)
+        NavEngine.sampleRadarSound()
+        assertEquals(listOf("radar_ahead"), sounds)
+    }
+
+    @Test
     fun theChoiceIsKept() {
         assertEquals(SoundMode.ALL, NavEngine.sound.value)
         for (mode in listOf(SoundMode.RADARS, SoundMode.SILENT, SoundMode.ALL)) {
@@ -217,27 +229,44 @@ class SoundTest {
 
     // ------------------------------------------------------------------ Ayudas
 
-    /** Con [mode] puesto: empieza una ruta, se acaba y se pasa por un radar de verdad (GC-1, km 15,3). */
-    private fun listen(mode: SoundMode) {
+    /**
+     * Con [mode] puesto se pasa por un radar de verdad (GC-1, km 15,3, hacia Las Palmas), con una ruta que va
+     * por ahí o, sin [withRoute], habiéndola terminado antes. Devuelve si se ha visto el aviso en pantalla.
+     */
+    private fun listen(mode: SoundMode, withRoute: Boolean = true): Boolean {
         NavEngine.setSound(mode)
         start()
         spoken.clear()
         sounds.clear()
-        val st = navigating()
-        NavEngine.setStateForTest(NavEngine.State.Preview(st.destination, st.route, loading = false, error = null))
-        NavEngine.startNavigation()
-        NavEngine.stopNavigation()
         val radar = NavEngine.radars.first { it.label == "GC-1 · km 15,3" }
+        // A tantos metros del radar, por su carretera (rumbo 10°): un grado de latitud son 111 km.
+        fun at(meters: Double) = LatLon(
+            radar.lat + meters * Math.cos(Math.toRadians(10.0)) / 111_195.0,
+            radar.lon + meters * Math.sin(Math.toRadians(10.0)) / (111_195.0 * Math.cos(Math.toRadians(radar.lat))),
+        )
+        val end = at(9000.0)
+        val route = Route(
+            listOf(at(-1000.0), end),
+            listOf(
+                Maneuver(1, "Sigue", null, null, null, emptyList(), 0, 1, 10_000.0, 370.0, 0),
+                Maneuver(4, "Has llegado", null, null, null, emptyList(), 1, 1, 0.0, 0.0, 0),
+            ),
+            10_000.0, 370.0,
+        )
+        NavEngine.setStateForTest(NavEngine.State.Preview(Destination("Las Palmas", "", end.lat, end.lon), route, loading = false, error = null))
+        NavEngine.startNavigation()
+        if (!withRoute) {
+            NavEngine.stopNavigation()
+            spoken.clear()
+        }
+        var seen = false
         val t0 = SystemClock.elapsedRealtimeNanos()
         for (s in 0..45) {
-            // Hacia Las Palmas (rumbo 10°), desde 1 km antes: un grado de latitud son 111 km.
-            val left = 1000.0 - 27.0 * s
-            val lat = radar.lat - left * Math.cos(Math.toRadians(10.0)) / 111_195.0
-            val lon = radar.lon - left * Math.sin(Math.toRadians(10.0)) / (111_195.0 * Math.cos(Math.toRadians(radar.lat)))
+            val p = at(-1000.0 + 27.0 * s)
             NavEngine.onRawLocation(
                 Location("gps").apply {
-                    latitude = lat
-                    longitude = lon
+                    latitude = p.lat
+                    longitude = p.lon
                     bearing = 10f
                     speed = 27f
                     accuracy = 5f
@@ -245,7 +274,10 @@ class SoundTest {
                     time = System.currentTimeMillis()
                 },
             )
+            if (NavEngine.radar.value != null) seen = true
         }
+        NavEngine.stopNavigation()
+        return seen
     }
 
     private fun navigating(): NavEngine.State.Navigating {
