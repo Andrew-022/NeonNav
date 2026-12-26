@@ -49,8 +49,8 @@ import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
- * Los otros vehículos (la moto): al conectarse su Bluetooth te has subido y al desconectarse te has
- * bajado, y ahí queda aparcada; solo, si se puede leer la ubicación, o tocando un aviso.
+ * Los otros vehículos (la moto): al desconectarse su Bluetooth te has bajado, y ahí queda aparcada; solo, si se
+ * puede leer la ubicación, o tocando un aviso. Que se conecta solo se mira con NeonNav en marcha.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -82,22 +82,38 @@ class VehiclesTest {
         NavEngine.setStateForTest(NavEngine.State.Idle)
     }
 
-    private fun moto(name: String = "") = NavEngine.vehicles.add(Vehicle.Kind.MOTO, name, helmet.address, "Casco")
+    /** Añade la moto y, como de verdad, se vuelve a Ajustes. */
+    private fun moto(name: String = ""): Vehicle {
+        val v = NavEngine.vehicles.add(Vehicle.Kind.MOTO, name, helmet.address, "Casco")
+        VehicleTracker.onAppVisible()
+        return v
+    }
 
     private fun now(id: String): Vehicle = NavEngine.vehicles.get(id)!!
 
+    /** Cómo dice el mapa que está: "Aparcada hoy a las 18:42". */
+    private fun line(): String = NavEngine.parkedNow().single().line()
+
     /**
-     * El aviso de Android, tal cual lo manda, al receptor que diga el manifiesto (Robolectric no se los
-     * reparte a los de la app).
+     * Se conecta o se desconecta uno de los enlaces de [device], que se queda conectado o no ([still]), y Android
+     * manda el aviso: al receptor que diga el manifiesto (Robolectric no se los reparte) y a los puestos en marcha.
      */
-    private fun bluetooth(connected: Boolean, device: BluetoothDevice = helmet, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) {
+    private fun bluetooth(
+        connected: Boolean,
+        device: BluetoothDevice = helmet,
+        transport: Int? = BluetoothDevice.TRANSPORT_BREDR,
+        still: Boolean = connected,
+    ) {
+        shadowOf(device).setConnected(still)
         val intent = Intent(if (connected) BluetoothDevice.ACTION_ACL_CONNECTED else BluetoothDevice.ACTION_ACL_DISCONNECTED)
             .putExtra(BluetoothDevice.EXTRA_DEVICE, device)
         transport?.let { intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, it) }
-        val target = app.packageManager.queryBroadcastReceivers(intent, 0).single().activityInfo
-        // El aviso lo manda la app de Bluetooth de Android, no el sistema: sin exportar, no llegaría.
-        assertTrue(target.exported)
-        (Class.forName(target.name).getDeclaredConstructor().newInstance() as BroadcastReceiver).onReceive(app, intent)
+        for (target in app.packageManager.queryBroadcastReceivers(intent, 0).map { it.activityInfo }) {
+            // El aviso lo manda la app de Bluetooth de Android, no el sistema: sin exportar, no llegaría.
+            assertTrue(target.exported)
+            (Class.forName(target.name).getDeclaredConstructor().newInstance() as BroadcastReceiver).onReceive(app, intent)
+        }
+        app.sendBroadcast(intent)
         idle()
     }
 
@@ -157,6 +173,20 @@ class VehiclesTest {
         assertEquals(now(id), VehiclesStore(app).get(id))
     }
 
+    /** Con la app cerrada, cada aviso la despierta y eso gasta: solo el de que se desconecta, y solo si hay algún vehículo. */
+    @Test
+    fun androidOnlyWakesItToParkAVehicle() {
+        fun wakes(action: String) = app.packageManager.queryBroadcastReceivers(Intent(action), 0).size
+        VehicleTracker.onAppVisible()
+        assertEquals(0, wakes(BluetoothDevice.ACTION_ACL_DISCONNECTED))
+        val v = moto()
+        assertEquals(1, wakes(BluetoothDevice.ACTION_ACL_DISCONNECTED))
+        assertEquals(0, wakes(BluetoothDevice.ACTION_ACL_CONNECTED))
+        NavEngine.vehicles.delete(v.id)
+        VehicleTracker.onAppVisible()
+        assertEquals(0, wakes(BluetoothDevice.ACTION_ACL_DISCONNECTED))
+    }
+
     @Test
     fun otherBluetoothDevicesDoNothing() {
         val v = moto()
@@ -171,12 +201,14 @@ class VehiclesTest {
     fun withTheAppClosedItAsksAndOneTapParksIt() {
         val id = moto().id
         NavEngine.vehicles.update(id) { it.copy(parked = old) }
-        bluetooth(connected = true)
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(12))
+        // Del viaje no sabe nada: solo que el casco se ha desconectado.
         bluetooth(connected = false)
-        // No se sabe dónde ha quedado: donde estaba antes ya no vale, y lo pregunta.
-        assertNull(now(id).parked)
+        // No se sabe dónde ha quedado, y lo pregunta. Mientras, sale donde estaba, sin asegurar que siga ahí: también
+        // se apaga y se enciende el casco en casa, con la moto en su sitio.
         assertEquals(listOf("¿Has dejado aquí la moto?"), titles())
+        assertEquals(old, now(id).parked)
+        assertTrue(line(), line().startsWith("Vista por última vez"))
+        assertEquals(now(id), VehiclesStore(app).get(id))
 
         // Al tocarlo se busca la posición (en primer plano, que es lo que deja leerla) y queda apuntada.
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -186,10 +218,11 @@ class VehiclesTest {
         assertEquals(listOf("Apuntando dónde está la moto…"), titles())
         fix(park, accuracy = 60f) // todavía poco precisa: espera otra mejor
         idle()
-        assertNull(now(id).parked)
+        assertEquals(old, now(id).parked)
         fix(park, accuracy = 6f)
         idle()
         assertAt(park, now(id).parked)
+        assertTrue(line(), line().startsWith("Aparcada hoy"))
         assertTrue(titles().contains("Tu moto"))
         assertTrue(shadowOf(service!!.get()).isStoppedBySelf)
     }
@@ -215,51 +248,57 @@ class VehiclesTest {
     }
 
     @Test
-    fun afterAMomentConnectedItStaysWhereItWasUntilYouAnswer() {
-        // El casco se enciende y se apaga en casa: la moto no se ha movido. Pregunta igual, por si acaso.
-        val id = moto().id
-        NavEngine.vehicles.update(id) { it.copy(parked = old) }
-        bluetooth(connected = true)
-        ShadowSystemClock.advanceBy(Duration.ofSeconds(40))
-        bluetooth(connected = false)
-        assertEquals(old, now(id).parked)
-        assertEquals(listOf("¿Has dejado aquí la moto?"), titles())
-    }
-
-    @Test
-    fun gettingOnAgainTakesTheQuestionAway() {
+    fun openingNeonNavOnTheRoadAgainTakesTheQuestionAway() {
         val id = moto("Vespa").id
-        bluetooth(connected = true)
         bluetooth(connected = false)
         assertEquals(listOf("¿Has dejado aquí «Vespa»?"), titles())
-        bluetooth(connected = true)
+        // Cada vez que te bajas vuelve a sonar, aunque el aviso de antes siga ahí.
+        assertEquals(0, notifications().single().flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        shadowOf(helmet).setConnected(true)
+        VehicleTracker.onAppVisible()
         assertTrue(titles().isEmpty())
         assertNotNull(now(id).ride)
     }
 
     @Test
-    fun youGetOffWhenItsLastBluetoothLinkGoes() {
+    fun aHelmetWithTwoLinksCountsOnce() {
         // Un casco con dos enlaces: el del audio y el de bajo consumo, para la app del fabricante.
         val id = moto().id
         bluetooth(connected = true)
-        bluetooth(connected = true, transport = BluetoothDevice.TRANSPORT_LE)
         fix(park)
-        bluetooth(connected = false, transport = BluetoothDevice.TRANSPORT_LE)
+        // Se cierra la app del fabricante: el del audio sigue, y tú en la moto.
+        bluetooth(connected = false, transport = BluetoothDevice.TRANSPORT_LE, still = true)
         assertNotNull(now(id).ride)
         assertNull(now(id).parked)
+        // Se apaga el casco. El otro enlace se corta un poco después, cuando ya te estás yendo: la moto no se mueve.
         bluetooth(connected = false)
         assertNull(now(id).ride)
         assertAt(park, now(id).parked)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(6))
+        fix(square)
+        bluetooth(connected = false, transport = BluetoothDevice.TRANSPORT_LE)
+        assertAt(park, now(id).parked)
+        assertEquals(listOf("Tu moto"), titles())
     }
 
     @Test
-    fun beforeAndroid13TheLinkIsUnknownAndCountsTheSame() {
+    fun beforeAndroid13TheLinkIsUnknownAndItLooksIfItIsStillConnected() {
         val id = moto().id
         bluetooth(connected = true, transport = null)
         assertNotNull(now(id).ride)
         fix(park)
+        bluetooth(connected = false, transport = null, still = true)
+        assertNotNull(now(id).ride)
         bluetooth(connected = false, transport = null)
         assertAt(park, now(id).parked)
+    }
+
+    /** A una app parada en segundo plano Android le guarda los avisos, y se los da cuando vuelve a andar. */
+    @Test
+    fun aLateNoticeOfAConnectionAlreadyOverIsIgnored() {
+        val id = moto().id
+        bluetooth(connected = true, still = false)
+        assertNull(now(id).ride)
     }
 
     @Test
@@ -267,7 +306,6 @@ class VehiclesTest {
         // NeonNav se usó al salir y se cerró: esa posición es la de la salida, no la de llegada.
         val id = moto().id
         fix(square)
-        bluetooth(connected = true)
         ShadowSystemClock.advanceBy(Duration.ofMinutes(8))
         bluetooth(connected = false)
         assertNull(now(id).parked)
@@ -318,8 +356,9 @@ class VehiclesTest {
         Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 7)
         val after = VehiclesStore(app).get(id)!!
         assertNull(after.ride)
-        // Iba en marcha: donde estaba antes de ese viaje ya no vale.
-        assertNull(after.parked)
+        // Iba en marcha: puede que ya no esté donde estaba antes de ese viaje.
+        assertEquals(old, after.parked)
+        assertTrue(after.maybeMoved)
     }
 
     @Test
@@ -394,10 +433,10 @@ class VehiclesTest {
     }
 
     @Test
-    fun onOpeningTheAppAMissedNoticeIsPutRight() {
+    fun onOpeningTheAppItLooksIfYouAreOnTheBike() {
         val id = moto().id
         NavEngine.vehicles.update(id) { it.copy(parked = old) }
-        // Su Bluetooth ya estaba conectado y no llegó el aviso (o se acaba de añadir el vehículo): vas en ella.
+        // Te has subido con NeonNav cerrado: al abrirlo, lo ve.
         shadowOf(helmet).setConnected(true)
         VehicleTracker.onAppVisible()
         assertNotNull(now(id).ride)
@@ -408,12 +447,11 @@ class VehiclesTest {
 
         // Al revés: te bajaste con la app forzada a cerrar. Ya no vas en ella, y a saber dónde quedó.
         bluetooth(connected = true)
-        VehicleTracker.onAppVisible()
         assertNotNull(now(id).ride)
         shadowOf(helmet).setConnected(false)
         VehicleTracker.onAppVisible()
         assertNull(now(id).ride)
-        assertNull(now(id).parked)
+        assertTrue(line(), line().startsWith("Vista por última vez"))
         assertFalse(titles().contains("¿Has dejado aquí la moto?"))
     }
 

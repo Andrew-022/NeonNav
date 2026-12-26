@@ -296,17 +296,20 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   **dispositivo Bluetooth**, de los que ya están emparejados con el móvil: el que se conecta solo
   cuando vas en él, como el intercomunicador del casco o el manos libres. Pide el permiso de
   dispositivos cercanos. El coche con Android Auto no hace falta añadirlo.
-- Cuando ese dispositivo **se conecta**, NeonNav entiende que te has subido y lo quita del mapa;
-  cuando **se desconecta**, que te has bajado, y lo deja aparcado donde está el móvil:
+- Cuando ese dispositivo **se desconecta** (apagas el casco o quitas el contacto), NeonNav entiende
+  que te has bajado y lo deja aparcado donde está el móvil en ese momento:
   - **solo**, si has abierto NeonNav en algún momento del viaje (aunque luego la cierres o apagues
     la pantalla) o llevas una ruta. Mientras vas en él hay una notificación («Vas en la moto»), que
     no usa el GPS;
   - **con un toque**, si no la has abierto: al bajarte sale el aviso **«¿Has dejado aquí la moto?»**;
     tócalo, o su botón **Está aquí**, que funciona también con el móvil bloqueado. Es así porque
     Android no deja usar la ubicación a una app cerrada si no tiene el permiso «Permitir siempre».
-- Si te vuelves a subir, el aviso se quita solo. Tras un viaje de menos de 2 minutos (apagar y
-  encender el casco) sigue valiendo el sitio de antes hasta que contestes; tras uno más largo, el
-  sitio de antes se quita.
+- **Apaga el casco junto a la moto.** Si te lo llevas encendido hasta casa, apuntará tu casa.
+- Mientras no contestes al aviso, sale donde estaba antes, pero como **Vista por última vez…** en vez
+  de **Aparcada…**: puede que ya no esté ahí, o que solo hayas encendido y apagado el casco en casa.
+- Que el dispositivo **se conecta** solo lo mira con NeonNav abierta. Así te quita la moto del mapa,
+  porque vas en ella, y sabe que tiene que esperar a que te bajes. Cerrada no se entera, ni le hace
+  falta.
 - Sale en el mapa del móvil y del coche, arriba de la lista del buscador (**Tu moto · Aparcada hoy a
   las…**) y en la lista **Mis sitios** del coche. Con la **papelera** del panel de la ruta se olvida
   hasta la próxima vez.
@@ -391,6 +394,9 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - Lo que hagas en el móvil se ve en el coche, y al revés: es la misma navegación.
 
 **Batería**
+- Con NeonNav cerrada no hay nada en marcha: ni GPS, ni búsquedas de Bluetooth, ni comprobaciones
+  cada cierto tiempo. Android solo la despierta cuando se desconecta un Bluetooth, para apuntar la
+  moto, y solo si has añadido algún vehículo: trabaja unas décimas de segundo y se para.
 - El GPS solo se usa con NeonNav en pantalla, con el coche conectado o mientras navegas. Con la
   app en segundo plano o detrás de la pantalla de bloqueo, no. Al bajarte de la moto u otro vehículo
   se enciende unos segundos (25 como mucho) para apuntar dónde queda; mientras vas en él, no.

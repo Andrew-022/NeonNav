@@ -30,8 +30,8 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 - **Misiones secundarias**: tus sitios favoritos, con una estrella en el mapa.
 - **Tu casa y tu coche aparcado**: al desconectar Android Auto, NeonNav apunta dónde has dejado el
   coche.
-- **Tu moto u otro coche**: elige su dispositivo Bluetooth (el casco, el manos libres…). Al
-  conectarse, te has subido; al desconectarse, queda aparcado en el mapa, con su icono.
+- **Tu moto u otro coche**: elige su dispositivo Bluetooth (el casco, el manos libres…). Cuando se
+  desconecta, queda aparcado en el mapa, con su icono.
 - **Radares**: los radares fijos y de tramo de toda España en el mapa, con una tarjeta al acercarte en
   el sentido que vigilan y tu velocidad media en los tramos. Con una ruta puesta, además, un aviso
   sonoro y por voz, y otro justo antes de pasar.

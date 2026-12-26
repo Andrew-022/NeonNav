@@ -59,13 +59,15 @@
             android:label="@string/vehicle_add"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Se conecta o se desconecta un Bluetooth. Exportado porque el aviso no lo manda el sistema en sí,
-             sino la app de Bluetooth de Android; las demás no pueden mandarlo. -->
+        <!-- Se desconecta un Bluetooth: te has bajado de la moto. Apagado mientras no haya ningún vehículo en
+             Ajustes, para que Android no despierte la app para nada (VehicleTracker lo enciende). Exportado
+             porque el aviso no lo manda el sistema en sí, sino la app de Bluetooth de Android; las demás no
+             pueden mandarlo. -->
         <receiver
             android:name=".nav.VehicleReceiver"
+            android:enabled="false"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
