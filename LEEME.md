@@ -126,6 +126,10 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   indicaciones y la tarjeta del radar salen con las tres. Al elegir
   *Solo radares* en el móvil suena el aviso una vez, para que lo reconozcas y ajustes el volumen (es
   el de la música).
+- Las indicaciones hablan de tú y sin rodeos: **«En la rotonda, toma la segunda salida»**. En las
+  bifurcaciones de una autopista dicen el carril (**«Mantente en el carril izquierdo para seguir por la
+  GC-3»**) o **«En la bifurcación, sigue recto»**. En las demás carreteras dicen solo el lado
+  («Mantente a la izquierda»): si son de doble sentido, el carril izquierdo es el contrario.
 - Puedes abrir en NeonNav ubicaciones compartidas desde otras apps (enlaces `geo:`).
 
 **Ajustes** (el engranaje de los botones laterales)

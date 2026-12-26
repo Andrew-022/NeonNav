@@ -799,7 +799,7 @@ object NavEngine {
         }
         val m = ms[idx]
         val prev = ms.getOrNull(idx - 1)
-        // "Salga de la rotonda" ya va implícito en "tome la salida 2.ª": no saturamos con avisos.
+        // "Sal de la rotonda" ya va implícito en "toma la segunda salida": no saturamos con avisos.
         if (m.type == ROUNDABOUT_EXIT && prev?.type == ROUNDABOUT_ENTER && prev.roundaboutExitCount > 0) {
             announcedNear = idx
             announcedFar = idx

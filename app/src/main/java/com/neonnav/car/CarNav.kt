@@ -98,7 +98,7 @@ object CarNav {
     }
 
     fun step(context: CarContext, m: NavManeuver): Step {
-        val cue = m.instruction.ifBlank { "Continúe" }
+        val cue = m.instruction.ifBlank { "Continúa" }
         val b = Step.Builder(cue).setManeuver(maneuver(context, m))
         m.streetNames.firstOrNull()?.takeIf { it.isNotBlank() }?.let { b.setRoad(it) }
         return b.build()

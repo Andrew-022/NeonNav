@@ -130,7 +130,7 @@ class NavSimulationTest {
         assertEquals("Las maniobras deben avanzar en orden", seen.sorted(), seen)
         assertEquals(route.maneuvers.size - 1, seen.last())
         // Cada giro se anuncia al menos una vez.
-        // (Salir de la rotonda no se anuncia: ya se dijo "tome la salida N".)
+        // (Salir de la rotonda no se anuncia: ya se dijo "toma la segunda salida".)
         route.maneuvers.drop(1).dropLast(1).filter { it.type != 27 }.forEach { m ->
             val key = (m.verbalPre ?: m.instruction).removeSuffix(".").take(25)
             assertTrue("Sin aviso para: ${m.instruction}", spoken.any { it.contains(key) })
