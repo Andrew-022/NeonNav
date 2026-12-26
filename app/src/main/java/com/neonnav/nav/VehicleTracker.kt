@@ -51,7 +51,8 @@ object VehicleTracker {
     private const val GOOD_ACCURACY_M = 20f
     private const val WORST_ACCURACY_M = 100f
 
-    private const val FRESH_NANOS = 10_000_000_000L
+    /** Una posición de ahora mismo. Con pocos segundos más, en marcha, ya son decenas de metros. */
+    private const val FRESH_NANOS = 3_000_000_000L
 
     private lateinit var app: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -92,6 +93,18 @@ object VehicleTracker {
             vehicles.update(v.id) { it.copy(ride = ride.copy(links = left)) }
             return
         }
+        gotOff(v)
+    }
+
+    /**
+     * Se ha apagado el Bluetooth del móvil: el dispositivo ya no está conectado, pero de eso Android no
+     * manda el aviso de siempre. Solo se sabe con NeonNav en primer plano (NavigationService); si no, se
+     * pone al día al abrirlo.
+     */
+    fun bluetoothOff() = vehicles.all.value.filter { it.ride != null }.forEach { gotOff(it) }
+
+    private fun gotOff(v: Vehicle) {
+        val ride = v.ride
         // Si la última posición es buena y de ahora mismo, ahí. Si no, se busca otra y esa queda por si no llega.
         val known = knownFix()
         if (known != null && (good(known) || !NavEngine.canLocate())) {

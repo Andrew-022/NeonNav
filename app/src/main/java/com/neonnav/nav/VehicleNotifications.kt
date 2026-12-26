@@ -55,6 +55,7 @@ object VehicleNotifications {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setContentIntent(here)
                 .addAction(0, "Está aquí", here)
+                .setOnlyAlertOnce(true)
                 .setTimeoutAfter(ASK_TIMEOUT_MS),
         )
     }
@@ -66,7 +67,7 @@ object VehicleNotifications {
         val line = ParkedVehicle.parkedLine(ParkedVehicle.placeKind(v.kind), spot)
         post(
             context, v,
-            builder(context, v, QUIET_CHANNEL, v.displayName, "$line. Toca para $see en el mapa.")
+            builder(context, v, QUIET_CHANNEL, v.displayName, line, "$line. Toca para $see en el mapa.")
                 .setContentIntent(openApp(context))
                 .setTimeoutAfter(DONE_TIMEOUT_MS),
         )
@@ -97,12 +98,13 @@ object VehicleNotifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun builder(context: Context, v: Vehicle, channel: String, title: String, text: String) =
+    /** [full]: el texto con el aviso desplegado, si dice algo más. */
+    private fun builder(context: Context, v: Vehicle, channel: String, title: String, text: String, full: String = text) =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(icon(v.kind))
             .setContentTitle(title)
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(full))
             .setAutoCancel(true)
 
     private fun post(context: Context, v: Vehicle, n: NotificationCompat.Builder) {

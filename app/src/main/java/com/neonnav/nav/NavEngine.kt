@@ -90,7 +90,7 @@ object NavEngine {
     private const val PARKED_MAX_AGE_NANOS = 600_000_000_000L
 
     /** Sin el GPS puesto, la última posición solo dice dónde está el móvil si es de hace unos segundos. */
-    private const val JUST_NOW_NANOS = 15_000_000_000L
+    private const val JUST_NOW_NANOS = 5_000_000_000L
 
     private val DESTINATION_TYPES = setOf(4, 5, 6)
     private const val ROUNDABOUT_ENTER = 26

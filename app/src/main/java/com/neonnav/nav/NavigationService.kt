@@ -5,8 +5,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
@@ -39,6 +42,18 @@ class NavigationService : Service() {
 
     /** Lo que dice la notificación: la ruta o, con [vehicle], lo de ese vehículo. */
     private data class Content(val title: String, val text: String, val vehicle: Vehicle.Kind? = null)
+
+    private val bluetoothChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_OFF) VehicleTracker.bluetoothOff()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // «Exported»: el aviso no lo manda el sistema en sí, sino la app de Bluetooth de Android.
+        ContextCompat.registerReceiver(this, bluetoothChanges, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -77,6 +92,7 @@ class NavigationService : Service() {
 
     override fun onDestroy() {
         running = false
+        unregisterReceiver(bluetoothChanges)
         scope?.cancel()
         scope = null
         super.onDestroy()

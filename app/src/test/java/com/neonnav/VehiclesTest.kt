@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
@@ -271,6 +272,40 @@ class VehiclesTest {
         bluetooth(connected = false)
         assertNull(now(id).parked)
         assertEquals(listOf("¿Has dejado aquí la moto?"), titles())
+    }
+
+    @Test
+    fun aPositionFromSecondsAgoIsNotEnoughWhileThereCanBeABetterOne() {
+        // Llegas, se acaba la ruta (y con ella el GPS) y sigues unos metros hasta aparcar.
+        val id = moto().id
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        bluetooth(connected = true)
+        startService(Intent(app, NavigationService::class.java))
+        fix(square)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(8))
+        bluetooth(connected = false)
+        assertNull(now(id).parked)
+        assertTrue(id in VehicleTracker.locating.value)
+        fix(park)
+        idle()
+        assertAt(park, now(id).parked)
+    }
+
+    @Test
+    fun turningThePhonesBluetoothOffIsGettingOffToo() {
+        val id = moto().id
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        bluetooth(connected = true)
+        startService(Intent(app, NavigationService::class.java))
+        fix(park)
+        for (state in listOf(BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF)) {
+            assertNotNull(now(id).ride)
+            app.sendBroadcast(Intent(BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(BluetoothAdapter.EXTRA_STATE, state))
+            idle()
+        }
+        assertNull(now(id).ride)
+        assertAt(park, now(id).parked)
+        assertTrue(shadowOf(service!!.get()).isStoppedBySelf)
     }
 
     @Test
