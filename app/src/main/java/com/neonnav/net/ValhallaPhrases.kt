@@ -28,8 +28,7 @@ internal object ValhallaPhrases {
     private const val ROAD = """(?:[A-Z][A-Za-z]{0,2}-\d|E \d)"""
 
     private val NEXT_CUE = Regex("""^(.+?\.) Después,? (en [^,]+, )?(.+)$""")
-    private val ROUNDABOUT = Regex("""^(?:Haga la rotonda|Incorpórese a (.+?)) y tome la salida(?: (\d+)\.[ºª])?""")
-    private val NAMED_ROUNDABOUT = Regex("""^(?:rotonda|glorieta)\b""", RegexOption.IGNORE_CASE)
+    private val ROUNDABOUT = Regex("""^(?:Haga la rotonda|Incorpórese a .+?) y tome la salida(?: (\d+)\.[ºª])?""")
     private val STRAIGHT_ON = Regex("""^Manténgase a la recto(?: en la bifurcación)?""")
     private val TO_ONE_SIDE = Regex("""^(Manténgase a|Siga por|Gire(?: completamente)? a) la (derecha|izquierda)""")
 
@@ -90,16 +89,13 @@ internal object ValhallaPhrases {
         return formal.replaceFirst(text, informal)
     }
 
-    /** «En la rotonda, toma la segunda salida». */
+    /**
+     * «En la rotonda, toma la segunda salida». Sin el nombre de la rotonda: el cartel tiene dos líneas, y con uno largo
+     * («Plaza Doctor Santiago Barry Hernández») no se vería qué salida es.
+     */
     private fun roundabout(m: MatchResult): String {
-        val (name, number) = m.destructured
-        val where = when {
-            name.isEmpty() -> "la rotonda"
-            NAMED_ROUNDABOUT.containsMatchIn(name) -> "la $name"
-            else -> "la rotonda $name"
-        }
-        val which = number.toIntOrNull()?.let { n -> (ORDINALS.getOrNull(n - 1) ?: "$n.ª") + " " }.orEmpty()
-        return "En $where, toma la ${which}salida"
+        val which = m.groupValues[1].toIntOrNull()?.let { n -> (ORDINALS.getOrNull(n - 1) ?: "$n.ª") + " " }.orEmpty()
+        return "En la rotonda, toma la ${which}salida"
     }
 
     private fun side(m: MatchResult, fork: Fork?): String {

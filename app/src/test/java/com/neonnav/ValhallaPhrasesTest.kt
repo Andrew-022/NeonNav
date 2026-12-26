@@ -37,9 +37,10 @@ class ValhallaPhrasesTest {
             "Haga la rotonda y tome la salida 3.º en dirección a GC-20." to
                 "En la rotonda, toma la tercera salida en dirección a la GC-20.",
             "Haga la rotonda y tome la salida hacia Calle Mayor." to "En la rotonda, toma la salida hacia Calle Mayor.",
-            "Incorpórese a Plaza de Colón y tome la salida 1.º." to "En la rotonda Plaza de Colón, toma la primera salida.",
-            "Incorpórese a Glorieta de Emilio Castelar y tome la salida 2.º hacia Paseo de la Castellana." to
-                "En la Glorieta de Emilio Castelar, toma la segunda salida hacia Paseo de la Castellana.",
+            // El nombre de la rotonda no se dice: taparía en el cartel qué salida es.
+            "Incorpórese a Plaza Doctor Santiago Barry Hernández y tome la salida 2.º hacia Avenida Juan Carlos I." to
+                "En la rotonda, toma la segunda salida hacia Avenida Juan Carlos I.",
+            "Haga la rotonda y tome la salida 11.º." to "En la rotonda, toma la 11.ª salida.",
             "Haga la rotonda." to "Entra en la rotonda.",
             "Salga de la rotonda hacia GC-510." to "Sal de la rotonda hacia la GC-510.",
         ).forEach { (before, after) -> assertEquals(after, say(before)) }
