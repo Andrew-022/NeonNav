@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo radares: la cámara de un radar, sobre su poste, con las ondas del altavoz (ic_volume_on) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M3.5,7.5h7a1.5,1.5 0,0 1,1.5 1.5v5a1.5,1.5 0,0 1,-1.5 1.5h-7a1.5,1.5 0,0 1,-1.5 -1.5v-5a1.5,1.5 0,0 1,1.5 -1.5zM7.4,9a2.5,2.5 0,1 0,0 5a2.5,2.5 0,1 0,0 -5zM7.4,10.3a1.2,1.2 0,1 0,0 2.4a1.2,1.2 0,1 0,0 -2.4z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3.6,5.2h3.4v2.4h-3.4zM6.4,15.4h2v4.3h2.2v1.7h-6.4v-1.7h2.2z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z" />
+</vector>

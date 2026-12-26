@@ -180,9 +180,8 @@
                 android:src="@drawable/ic_layers" />
 
             <ImageButton
-                android:id="@+id/btnMute"
+                android:id="@+id/btnSound"
                 style="@style/HudButton"
-                android:contentDescription="@string/mute"
                 android:src="@drawable/ic_volume_on" />
 
             <ImageButton

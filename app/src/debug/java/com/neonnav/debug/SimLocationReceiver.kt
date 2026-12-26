@@ -18,17 +18,19 @@ import com.neonnav.nav.NavEngine
  *     adb shell am broadcast -n com.neonnav.dev/com.neonnav.debug.SimLocationReceiver --ed lat 28.1 --ed lon -15.4 --ef speed 15 --ef bearing 150
  *     adb shell am broadcast -n com.neonnav.dev/com.neonnav.debug.SimLocationReceiver --ez stop true
  *
- * También, para probar sin esperar 20 minutos que una ruta olvidada se acaba sola (mirando cada 10 s;
- * lo que dice la voz sale en logcat, NeonNavVoz):
+ * Desde la primera, lo que se oye (frases y avisos de radar) sale también en logcat, como NeonNavVoz.
+ *
+ * También, para probar sin esperar 20 minutos que una ruta olvidada se acaba sola (mirando cada 10 s):
  *
  *     adb shell am broadcast -n com.neonnav.dev/com.neonnav.debug.SimLocationReceiver --el olvido_s 60
  */
 class SimLocationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        NavEngine.onSpeak = { Log.i("NeonNavVoz", it) }
+        NavEngine.onSound = { Log.i("NeonNavVoz", "sonido: ${context.resources.getResourceEntryName(it)}") }
         if (intent.hasExtra("olvido_s")) {
             NavEngine.forgotten.limitMs = intent.getLongExtra("olvido_s", 1200L) * 1000L
             NavEngine.forgottenCheckMs = 10_000L
-            NavEngine.onSpeak = { Log.i("NeonNavVoz", it) }
         }
         if (intent.getBooleanExtra("stop", false)) {
             restoreGps()
