@@ -71,7 +71,9 @@ class NavigationService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         }
-        ContextCompat.registerReceiver(this, powerChanges, power, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // También «exported»: que se ha desbloqueado lo dice la interfaz de Android, que es otra app. Estos avisos
+        // solo los puede mandar Android.
+        ContextCompat.registerReceiver(this, powerChanges, power, ContextCompat.RECEIVER_EXPORTED)
         // «Exported»: el aviso no lo manda el sistema en sí, sino la app de Bluetooth de Android.
         ContextCompat.registerReceiver(this, bluetoothChanges, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
     }

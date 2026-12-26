@@ -3,6 +3,7 @@ package com.neonnav
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.location.Location
 import android.os.Looper
@@ -232,6 +233,9 @@ class WithoutGpsTest {
         }
         assertEquals(1, warnings())
         // Si lo desbloqueas y lo vuelves a bloquear igual, sí. Y en otra ruta, también.
+        // (Ese aviso no lo manda el sistema, sino la interfaz de Android: sin exportar, no llegaría.)
+        val receiver = shadowOf(app).registeredReceivers.single { it.intentFilter.hasAction(Intent.ACTION_USER_PRESENT) }
+        assertEquals(Context.RECEIVER_EXPORTED, receiver.flags and (Context.RECEIVER_EXPORTED or Context.RECEIVER_NOT_EXPORTED))
         unlock()
         screen(on = false)
         assertEquals(2, warnings())
