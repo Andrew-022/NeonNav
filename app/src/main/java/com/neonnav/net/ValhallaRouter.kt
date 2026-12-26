@@ -61,7 +61,6 @@ object ValhallaRouter {
         val ms = leg.getJSONArray("maneuvers").let { all -> (0 until all.length()).map { all.getJSONObject(it) } }
         val forks = ms.mapIndexed { i, m -> fork(m, ms.getOrNull(i - 1), points) }
         val maneuvers = ms.mapIndexed { i, m ->
-            val names = m.optJSONArray("street_names")
             fun phrase(key: String) = ValhallaPhrases.say(m.optString(key), forks[i], forks.getOrNull(i + 1))
             Maneuver(
                 type = typeOf(m, forks[i]),
@@ -69,7 +68,7 @@ object ValhallaRouter {
                 verbalAlert = phrase("verbal_transition_alert_instruction").ifBlank { null },
                 verbalPre = phrase("verbal_pre_transition_instruction").ifBlank { null },
                 verbalPost = phrase("verbal_post_transition_instruction").ifBlank { null },
-                streetNames = if (names == null) emptyList() else (0 until names.length()).map { names.getString(it) },
+                streetNames = names(m),
                 beginShapeIndex = m.optInt("begin_shape_index").coerceIn(0, points.size - 1),
                 endShapeIndex = m.optInt("end_shape_index").coerceIn(0, points.size - 1),
                 lengthMeters = m.optDouble("length", 0.0) * 1000.0,
@@ -82,6 +81,9 @@ object ValhallaRouter {
         return Route(points, maneuvers, summary.optDouble("length", 0.0) * 1000.0, summary.optDouble("time", 0.0))
     }
 
+    private fun names(m: JSONObject): List<String> =
+        m.optJSONArray("street_names")?.let { all -> (0 until all.length()).map { all.getString(it) } }.orEmpty()
+
     /**
      * Si la maniobra [m] es una bifurcación, de qué clase. En una autopista no se gira: lo que Valhalla da como un giro,
      * porque el ramal se curva enseguida (la GC-23, en Las Palmas), es ir por un lado. Que [previous] vaya por autopista
@@ -91,10 +93,11 @@ object ValhallaRouter {
         val type = m.optInt("type")
         val fromMotorway = previous?.optBoolean("highway") == true
         val toMotorway = m.optBoolean("highway")
+        val sameRoad = previous != null && names(previous).any { it in names(m) }
         val isFork = when (type) {
             STAY_STRAIGHT, STAY_RIGHT, STAY_LEFT -> true
             in BEARS -> fromMotorway
-            in TURNS -> fromMotorway && toMotorway &&
+            in TURNS -> fromMotorway && (toMotorway || sameRoad) &&
                 abs(Geo.bend(points, m.optInt("begin_shape_index"), CORNER_METERS)) < CORNER_DEGREES
             else -> false
         }

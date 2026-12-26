@@ -54,6 +54,19 @@ class ValhallaPhrasesTest {
         assertEquals("La flecha tampoco es la de girar", KEEP_LEFT, fork.type)
     }
 
+    /** Camino de Gáldar, esa GC-23 deja de ser autopista a los pocos metros: la bifurcación es la misma. */
+    @Test
+    fun itIsStillAForkWhereTheMotorwayEnds() {
+        val motorway = m(1, "Continúe.", motorway = true, road = "GC-23")
+        val same = route(gentle, motorway, m(15, "Gire a la izquierda para permanecer en GC-23.", road = "GC-23")).maneuvers[1]
+        assertEquals("Mantente a la izquierda para seguir por la GC-23.", same.instruction)
+        assertEquals(KEEP_LEFT, same.type)
+        // Hacia otra calle puede ser un giro de verdad, con la esquina en curva.
+        val street = route(gentle, motorway, m(15, "Gire a la izquierda hacia Calle Mayor.", road = "Calle Mayor")).maneuvers[1]
+        assertEquals("Gira a la izquierda hacia Calle Mayor.", street.instruction)
+        assertEquals(15, street.type)
+    }
+
     @Test
     fun onAMotorwayItTalksAboutLanes() {
         mapOf(
@@ -172,9 +185,12 @@ class ValhallaPhrasesTest {
     private val gentle = listOf(LatLon(28.0, -15.4), LatLon(28.001, -15.4), LatLon(28.002, -15.3997), LatLon(28.003, -15.3994))
     private val corner = listOf(LatLon(28.0, -15.4), LatLon(28.001, -15.4), LatLon(28.001, -15.399))
 
-    /** Una maniobra como la da el servidor; [motorway], si lleva algún tramo de autopista. */
-    private fun m(type: Int, text: String, motorway: Boolean = false): JSONObject =
-        JSONObject().put("type", type).put("instruction", text).apply { if (motorway) put("highway", true) }
+    /** Una maniobra como la da el servidor; [motorway], si lleva algún tramo de autopista; [road], por dónde sigue. */
+    private fun m(type: Int, text: String, motorway: Boolean = false, road: String? = null): JSONObject =
+        JSONObject().put("type", type).put("instruction", text).apply {
+            if (motorway) put("highway", true)
+            if (road != null) put("street_names", JSONArray(listOf(road)))
+        }
 
     /** La respuesta del servidor con estas maniobras, una en cada punto de [shape]. */
     private fun route(shape: List<LatLon>, vararg maneuvers: JSONObject): Route {
