@@ -351,7 +351,7 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   tramos de unos 5,5 km, pero sus datos no casan con esas cámaras, así que NeonNav lleva la media
   entre cada dos seguidas, en los dos sentidos. Si vas bien en cada trozo, vas bien en cualquier
   tramo que midan.
-- El botón de **silenciar** también calla los avisos de radar; la tarjeta sigue saliendo.
+- Con el altavoz *En silencio* tampoco suenan los avisos de radar; la tarjeta sigue saliendo.
 - **No están** los radares móviles (de coches de la Guardia Civil, o de las cabinas que cambian de
   sitio) ni las cámaras de semáforo.
 - **De dónde salen**:
@@ -381,8 +381,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - **Buscar**: con el coche parado puedes usar el teclado. En marcha, usa el micrófono.
   Sin escribir nada salen los tipos de sitio (**Comida cerca**, **Gasolineras cerca**…): elige
   uno y verás los más cercanos, con la distancia y si están abiertos.
-- **Estrella** (**Misiones y sitios**): arriba tu **casa**; luego tus misiones, con la foto de
-  cada amigo; después tus **misiones secundarias** (los favoritos) y destinos recientes, los
+- **Estrella** (**Misiones y sitios**): arriba tu **casa** y la moto u otro coche aparcado (el que
+  llevas no, vas en él); luego tus misiones, con la foto de cada amigo; después tus **misiones secundarias** (los favoritos) y destinos recientes, los
   mismos que en el móvil. Con una misión, el botón dice **Iniciar misión** y al llegar sale
   **«¡Misión completada!»** (o **«¡Misión secundaria completada!»** en un favorito).
 - Botones del mapa: mover el mapa, centrar, acercar y alejar.
@@ -392,7 +392,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 
 **Batería**
 - El GPS solo se usa con NeonNav en pantalla, con el coche conectado o mientras navegas. Con la
-  app en segundo plano o detrás de la pantalla de bloqueo, no.
+  app en segundo plano o detrás de la pantalla de bloqueo, no. Al bajarte de la moto u otro vehículo
+  se enciende unos segundos (25 como mucho) para apuntar dónde queda; mientras vas en él, no.
 - Parado, el mapa no se vuelve a pintar: el baile del GPS (unos metros, o algo más dentro de
   casa) no mueve la flecha.
 - En marcha, la flecha da 60 pasos por segundo en el móvil y 30 en el coche (Android Auto manda
@@ -402,7 +403,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   ruta se queda puesta sin querer:
   - su notificación sale arriba en la cortina (sin sonido) con el botón **Terminar**;
   - si llevas 20 minutos sin moverte (menos de 150 m) y sin el coche conectado, se acaba sola y
-    la voz dice «Ruta terminada: llevabas 20 minutos sin moverte». Con el coche conectado, nunca.
+    la voz dice «Ruta terminada: llevabas 20 minutos sin moverte». Con el coche conectado o yendo en
+    la moto, nunca.
 
 ## 4. Limitaciones
 
