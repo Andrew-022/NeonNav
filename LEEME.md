@@ -122,7 +122,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   | **Solo radares**           | Los avisos de radar, con su sonido y su voz; de la ruta, nada  |
   | **En silencio**            | Nada                                                           |
 
-  Lo que se ve no cambia: las indicaciones y la tarjeta del radar salen con las tres. Al elegir
+  Todo esto suena solo con una ruta puesta; sin ruta, NeonNav va callado. Lo que se ve no cambia: las
+  indicaciones y la tarjeta del radar salen con las tres. Al elegir
   *Solo radares* en el móvil suena el aviso una vez, para que lo reconozcas y ajustes el volumen (es
   el de la música).
 - Puedes abrir en NeonNav ubicaciones compartidas desde otras apps (enlaces `geo:`).
@@ -326,7 +327,7 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   - **Tenerife**: 15 fijos y los tramos de la TF-5 y de la TF-655.
   - **Fuerteventura**: 3 fijos. **La Palma**: 5. En La Gomera y El Hierro no hay ninguno.
 - Al acercarte a uno **en el sentido que vigila**, unos 20 segundos antes (entre 250 y 900 m):
-  - suenan dos notas y la voz dice, por ejemplo, «Radar a 500 metros, límite 100»;
+  - con una ruta puesta, suenan dos notas y la voz dice, por ejemplo, «Radar a 500 metros, límite 100»;
   - arriba sale una tarjeta con la señal, la distancia y la carretera, que se quita al pasarlo
     (la distancia sale en rojo si vas por encima del límite);
   - en el coche sale una tarjeta igual, con los metros bajando, que también se quita al pasarlo
@@ -338,10 +339,9 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - Qué se oye se elige en el altavoz del mapa (ver «En el móvil»): con *Solo radares* suena esto y nada
   más. Los sonidos van por el mismo canal que la voz: bajan la música mientras suenan y salen por el
   casco o los altavoces del coche.
-- Avisa aunque no lleves ruta, mientras el mapa esté en pantalla o NeonNav abierto en el coche.
-  Con una ruta en marcha avisa también con el móvil bloqueado (con el sonido y la voz). En la moto,
-  con el móvil bloqueado y sin ruta, no avisa.
-  No avisa a menos de 15 km/h, ni por la otra calzada o una calle paralela.
+- **Solo suena con una ruta puesta**, también con el móvil bloqueado. Sin ruta, la tarjeta sale igual
+  en el mapa del móvil y en el del coche, pero en silencio.
+- No avisa a menos de 15 km/h, ni por la otra calzada o una calle paralela.
 - **Tramos** (como el de la GC-23, del km 1,4 al 4,0, en un solo sentido): al entrar, la tarjeta
   enseña tu **velocidad media** y lo que queda del tramo. Si la media pasa del límite, se pone en
   rojo y la voz te avisa una vez. Al salir dice la media final. Si en el fin de un tramo empieza

@@ -260,7 +260,7 @@ object NavEngine {
         voice.speak(text, interrupt)
     }
 
-    /** Lo de los radares, que se oye también con «Solo radares»: el aviso [sound] y, detrás, [text]. */
+    /** Lo de los radares de una ruta, que se oye también con «Solo radares»: el aviso [sound] y, detrás, [text]. */
     private fun alertRadar(@RawRes sound: Int?, text: String?) {
         if (_sound.value == SoundMode.SILENT) return
         sound?.let { onSound?.invoke(it) }
@@ -428,12 +428,16 @@ object NavEngine {
         if (!autoThemeHadLocation) checkAutoTheme()
     }
 
-    /** Los radares, con la posición que se acaba de enseñar (pegada a la ruta si se navega). */
+    /**
+     * Los radares, con la posición que se acaba de enseñar (pegada a la ruta si se navega). Solo suenan con
+     * una ruta puesta; sin ella se ven, en el mapa y en la tarjeta, pero en silencio.
+     */
     private fun checkRadars(timeNanos: Long) {
         val u = _location.value?.takeIf { it.timeNanos == timeNanos } ?: return
         val out = radarWatch.update(u.lat, u.lon, u.bearing, u.speed, timeNanos / 1_000_000)
         _radar.value = out.warning
         out.event?.let { _radarEvents.tryEmit(it) }
+        if (_state.value !is State.Navigating) return
         val sound = when (out.event) {
             is RadarWatch.Event.Ahead -> R.raw.radar_ahead
             is RadarWatch.Event.Near -> R.raw.radar_near
