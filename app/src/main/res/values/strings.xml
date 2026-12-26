@@ -13,7 +13,7 @@
     <string name="start">Iniciar</string>
     <string name="cancel">Cancelar</string>
     <string name="no_gps">Sin GPS</string>
-    <string name="saver_notice">El ahorro de batería apaga el GPS al apagar la pantalla, y sin él no puedo guiarte. Toca para quitarlo.</string>
+    <string name="saver_notice">El ahorro de batería apaga el GPS con la pantalla. Toca para quitarlo.</string>
     <string name="saver_notification">El ahorro de batería apaga el GPS con la pantalla</string>
     <string name="saver_off">Quitar el ahorro</string>
     <string name="close">Cerrar</string>

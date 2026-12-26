@@ -1893,11 +1893,12 @@ class MainActivity : AppCompatActivity() {
         b.panelSaver.isVisible = routing && BatterySaver.cutsGps.value && !NavEngine.inCar.value
     }
 
+    /** En una ventana aparte: si a los ajustes del móvil les pasa algo, que no se lleven NeonNav por delante. */
     private fun openBatterySaver() {
         try {
-            startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+            startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
+            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
