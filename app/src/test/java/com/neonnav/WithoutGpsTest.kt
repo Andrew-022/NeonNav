@@ -199,6 +199,11 @@ class WithoutGpsTest {
         looper.idle()
     }
 
+    private fun unlock() {
+        app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        looper.idle()
+    }
+
     private fun warnings() = spoken.count { it.startsWith("Sin GPS: el ahorro de batería") }
 
     @Test
@@ -213,7 +218,29 @@ class WithoutGpsTest {
             assertEquals(mode.title, times, warnings())
             screen(on = true)
             assertEquals(mode.title, times, warnings())
+            unlock()
         }
+    }
+
+    @Test
+    fun aMessageLightingUpTheScreenDoesNotRepeatTheWarning() {
+        start()
+        saver(PowerManager.LOCATION_MODE_GPS_DISABLED_WHEN_SCREEN_OFF)
+        repeat(5) {
+            screen(on = false)
+            screen(on = true)
+        }
+        assertEquals(1, warnings())
+        // Si lo desbloqueas y lo vuelves a bloquear igual, sí. Y en otra ruta, también.
+        unlock()
+        screen(on = false)
+        assertEquals(2, warnings())
+        screen(on = true)
+        service!!.destroy()
+        NavEngine.stopNavigation()
+        start()
+        screen(on = false)
+        assertEquals(3, warnings())
     }
 
     @Test

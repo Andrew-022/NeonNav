@@ -57,13 +57,20 @@ class NavigationService : Service() {
     /** La pantalla y el ahorro de batería, que pueden dejar la ruta sin GPS. */
     private val powerChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) NavEngine.onScreenOff() else BatterySaver.refresh()
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> NavEngine.onScreenOff()
+                Intent.ACTION_USER_PRESENT -> NavEngine.onUnlocked()
+                else -> BatterySaver.refresh()
+            }
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        val power = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) }
+        val power = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
         ContextCompat.registerReceiver(this, powerChanges, power, ContextCompat.RECEIVER_NOT_EXPORTED)
         // «Exported»: el aviso no lo manda el sistema en sí, sino la app de Bluetooth de Android.
         ContextCompat.registerReceiver(this, bluetoothChanges, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)

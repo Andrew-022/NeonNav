@@ -409,7 +409,7 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   Samsung, apaga el GPS en cuanto se apaga la pantalla, también a la app que te está guiando, y
   ninguna app lo puede evitar. Con Android Auto no pasa. NeonNav lo avisa en el panel de la ruta
   (tócalo para ir a quitarlo), en la notificación, con el botón **Quitar el ahorro**, y por voz al
-  apagar la pantalla (salvo en silencio). Sin el ahorro, o con la pantalla encendida, guía como siempre.
+  bloquear el móvil (salvo en silencio). Sin el ahorro, o con la pantalla encendida, guía como siempre.
 - Sin GPS, por eso o en un túnel, el móvil solo da posiciones aproximadas, de las antenas y las
   wifis, que fallan cientos de metros. NeonNav no las usa para guiar: el cartel dice **Sin GPS**, la
   flecha espera donde estaba y la ruta sigue en cuanto vuelve la señal.

@@ -414,12 +414,25 @@ object NavEngine {
         VehicleTracker.onAppVisible()
     }
 
+    /** Ya se ha dicho que el ahorro de batería deja la ruta sin GPS, y no has vuelto a desbloquear el móvil. */
+    private var noGpsSaid = false
+
     /**
      * Se ha apagado la pantalla. Si con ella el ahorro de batería apaga el GPS de una ruta, se dice en el momento,
      * con el móvil todavía en la mano. Con «Solo radares» también: sin GPS no suenan.
      */
     internal fun onScreenOff() {
-        if (_state.value is State.Navigating && BatterySaver.refresh()) alert(null, NO_GPS_SPEECH)
+        if (_state.value !is State.Navigating || noGpsSaid || !BatterySaver.refresh()) return
+        noGpsSaid = true
+        alert(null, NO_GPS_SPEECH)
+    }
+
+    /**
+     * Se ha desbloqueado el móvil: si se vuelve a bloquear sin arreglarlo, se dice otra vez. Que la pantalla se
+     * encienda un momento, como al llegar un mensaje, no cuenta: en marcha sonaría a cada rato.
+     */
+    internal fun onUnlocked() {
+        noGpsSaid = false
     }
 
     private fun refreshLocationUpdates() {
@@ -650,6 +663,7 @@ object NavEngine {
         _state.value = State.Navigating(st.destination, route, computeProgress(route, 0.0, 0), rerouting = false)
         refreshLocationUpdates()
         BatterySaver.refresh()
+        noGpsSaid = false
         NavigationService.start(app)
         watchForgotten()
         watchGps()
