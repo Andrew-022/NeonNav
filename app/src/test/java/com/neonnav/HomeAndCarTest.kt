@@ -80,14 +80,15 @@ class HomeAndCarTest {
         val car = ParkedCar(park.lat, park.lon, Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 12, 18, 42, 0) }.timeInMillis)
         places.setParkedCar(car)
         assertEquals(car, PlacesStore(app).parkedCar.value)
-        val dest = places.parkedCarDestination(now = car.savedAt + 60_000)!!
+        val parked = NavEngine.parkedNow().single()
+        val dest = parked.destination(now = car.savedAt + 60_000)
         assertEquals("Tu coche", dest.name)
         assertEquals("Aparcado hoy a las 18:42", dest.address)
-        assertTrue(places.isParkedCar(dest))
-        assertFalse(places.isParkedCar(square))
-        places.setParkedCar(null)
+        assertEquals(parked, NavEngine.parkedAt(dest))
+        assertNull(NavEngine.parkedAt(square))
+        NavEngine.forgetParked(parked)
         assertNull(PlacesStore(app).parkedCar.value)
-        assertNull(places.parkedCarDestination())
+        assertTrue(NavEngine.parkedNow().isEmpty())
     }
 
     @Test

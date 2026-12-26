@@ -28,7 +28,10 @@ data class Destination(
         abs(lat - other.lat) < 1e-5 && abs(lon - other.lon) < 1e-5
 }
 
-/** Dónde se quedó el coche al desconectar Android Auto; [savedAt] es la hora (System.currentTimeMillis). */
+/**
+ * Dónde se quedó aparcado el coche al desconectar Android Auto, u otro vehículo al bajarte (ver Vehicle);
+ * [savedAt] es la hora (System.currentTimeMillis).
+ */
 data class ParkedCar(val lat: Double, val lon: Double, val savedAt: Long) {
     val latLon: LatLon get() = LatLon(lat, lon)
 }

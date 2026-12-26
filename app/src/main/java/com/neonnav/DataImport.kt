@@ -10,7 +10,7 @@ import java.io.File
  * Si al arrancar encuentra la carpeta `importar` en la carpeta de la app del almacenamiento
  * compartido (`Android/data/<paquete>/files/importar`), copia lo que traiga y la borra:
  * - `shared_prefs/missions.xml`, `places.xml` y `settings.xml`: misiones, sitios (casa, coche
- *   aparcado, favoritos) y ajustes. Sustituyen a los que hubiera.
+ *   aparcado, otros vehículos, favoritos) y ajustes. Sustituyen a los que hubiera.
  * - `files/missions/…`: las fotos de las misiones.
  *
  * Lo demás lo ignora. Ahí solo puede dejar archivos el cable (adb): las demás apps no tienen acceso.

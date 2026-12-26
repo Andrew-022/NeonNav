@@ -141,6 +141,9 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   encima. Con los otros estilos no salen.
 - **Guardar dónde aparcas el coche**: si lo desactivas, al desconectar Android Auto no se apunta
   nada y se olvida el sitio que hubiera guardado (ver «Tu casa y tu coche aparcado»).
+- **Añadir vehículo**: una moto u otro coche, que se apuntan solos por su Bluetooth (ver «Tu moto u
+  otro coche»). Los que ya tienes salen encima: toca uno para cambiarlo, decir que está donde estás
+  tú o borrarlo.
 
 **Sitios (comida, gasolineras, farmacias…)**
 - Bajo el buscador hay botones por tipo: **Comida**, **Cafeterías**, **Gasolineras**,
@@ -268,11 +271,35 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 - En el panel del coche, la **papelera** lo quita del mapa hasta la próxima desconexión.
 - Mientras NeonNav está abierto en el coche, el coche aparcado no se pinta, porque vas en él.
 
-  | Estilo                | Casa y coche                                                     |
+  | Estilo                | Casa, coche y moto                                               |
   |-----------------------|------------------------------------------------------------------|
-  | GTA VI / GTA VI Noche | Casilla amarilla (casa) y azul (coche)                           |
+  | GTA VI / GTA VI Noche | Casilla amarilla (casa), azul (coche) y verde (moto)             |
   | GTA V                 | Dibujo morado con contorno negro                                 |
   | Vice '86              | Círculo oscuro con aro y dibujo en cian                          |
+
+**Tu moto u otro coche**
+- En **Ajustes → Añadir vehículo** eliges si es moto o coche, un nombre si quieres («Vespa») y su
+  **dispositivo Bluetooth**, de los que ya están emparejados con el móvil: el que se conecta solo
+  cuando vas en él, como el intercomunicador del casco o el manos libres. Pide el permiso de
+  dispositivos cercanos. El coche con Android Auto no hace falta añadirlo.
+- Cuando ese dispositivo **se conecta**, NeonNav entiende que te has subido y lo quita del mapa;
+  cuando **se desconecta**, que te has bajado, y lo deja aparcado donde está el móvil:
+  - **solo**, si has abierto NeonNav en algún momento del viaje (aunque luego la cierres o apagues
+    la pantalla) o llevas una ruta. Mientras vas en él hay una notificación («Vas en la moto»), que
+    no usa el GPS;
+  - **con un toque**, si no la has abierto: al bajarte sale el aviso **«¿Has dejado aquí la moto?»**;
+    tócalo, o su botón **Está aquí**, que funciona también con el móvil bloqueado. Es así porque
+    Android no deja usar la ubicación a una app cerrada si no tiene el permiso «Permitir siempre».
+- Si te vuelves a subir, el aviso se quita solo. Tras un viaje de menos de 2 minutos (apagar y
+  encender el casco) sigue valiendo el sitio de antes hasta que contestes; tras uno más largo, el
+  sitio de antes se quita.
+- Sale en el mapa del móvil y del coche, arriba de la lista del buscador (**Tu moto · Aparcada hoy a
+  las…**) y en la lista **Mis sitios** del coche. Con la **papelera** del panel de la ruta se olvida
+  hasta la próxima vez.
+- Mientras vas en él, una ruta no se acaba por llevar 20 minutos parado.
+- Si el móvil cierra las apps que no usas, quita NeonNav de esa lista para que le lleguen los avisos
+  del Bluetooth (en un Samsung, *Ajustes → Batería → Límites de uso en segundo plano*: que no esté en
+  las aplicaciones en suspensión profunda).
 
 **Radares**
 - En el mapa salen los **radares fijos y de tramo de toda España**: 2.062 fijos y 329 tramos.
@@ -397,8 +424,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   - Si guardas en favoritos sitios de la lista de Google, cada 25 días Google recibe su
     identificador para dar su posición. El nombre que les pones no sale del móvil.
 
-  No se envía nada más: favoritos, recientes, tu casa, dónde aparcaste y las misiones con sus
-  fotos se guardan solo en el móvil.
+  No se envía nada más: favoritos, recientes, tu casa, tus vehículos (con el nombre y la dirección de
+  su Bluetooth), dónde aparcaste y las misiones con sus fotos se guardan solo en el móvil.
 - **Sin clave de Google, las fichas no tienen reseñas ni fotos.** OpenStreetMap no las guarda. Por eso
   el botón **Reseñas** abre el sitio en Google Maps (o pon una clave: ver «Fichas de Google»). Los horarios, teléfonos y webs los añade la comunidad
   de OpenStreetMap: algunos sitios no los tienen, y alguno puede estar desfasado.
@@ -415,6 +442,10 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
     vale la de la entrada);
   - si la última posición es más vieja, el coche se ha movido sin saber a dónde y se quita del mapa;
   - si en todo el viaje no llegó ninguna posición, se queda el sitio de antes.
+- **La moto y los otros coches dependen de su Bluetooth.** Si apagas el casco sin bajarte, para
+  NeonNav te has bajado. Y si apagas el Bluetooth del móvil con NeonNav cerrada, Android no avisa: lo
+  corrige al abrirla. Probado con dos móviles emulados (Android 16), todavía no con un casco de
+  verdad.
 
 ## 5. Cambiar colores o crear un estilo nuevo
 
@@ -648,8 +679,12 @@ actualización de Google Play.
 otra app, `com.neonnav.dev`, con sus propios datos: convive con la de Google Play sin tocarla. Solo
 ella lleva las misiones de `seed.json` (sección 3) y acepta la posición simulada (sección 8).
 
-**Pasar los datos de una NeonNav a otra** (casa, coche aparcado, favoritos, misiones con sus fotos
-y ajustes). Al arrancar, NeonNav copia lo que encuentre en la carpeta
+**Si algún día quieres que la moto se apunte siempre sola**, sin el aviso, NeonNav tendría que pedir el
+permiso de ubicación «Permitir siempre» (`ACCESS_BACKGROUND_LOCATION`). Google Play pide para eso una
+declaración aparte, con un vídeo, también en las pruebas internas, y no deja publicar hasta revisarla.
+
+**Pasar los datos de una NeonNav a otra** (casa, vehículos, favoritos, misiones con sus fotos y
+ajustes). Al arrancar, NeonNav copia lo que encuentre en la carpeta
 `Android/data/<paquete>/files/importar` del móvil y luego la borra. Esa carpeta lleva dentro
 `shared_prefs` (`missions.xml`, `places.xml` y `settings.xml`) y `files/missions` (las fotos), como
 la carpeta de datos de la app, y lo que trae sustituye a lo que hubiera. Con la carpeta `importar`

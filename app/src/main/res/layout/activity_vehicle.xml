@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Añadir o cambiar un vehículo: qué es, su nombre y el dispositivo Bluetooth que dice cuándo vas en él -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/hud_bg_solid"
+    android:orientation="vertical">
+
+    <!-- Arriba: volver, el título y Guardar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="12dp">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-condensed"
+            android:maxLines="1"
+            android:text="@string/vehicle_add"
+            android:textColor="#FFFFFF"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSave"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:text="@string/save"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/accent"
+            app:cornerRadius="14dp" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/SettingsSection"
+                android:layout_marginTop="4dp"
+                android:text="@string/vehicle_section_kind" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnMoto"
+                    style="@style/VehicleKind"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/vehicle_moto"
+                    app:icon="@drawable/ic_moto" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCar"
+                    style="@style/VehicleKind"
+                    android:text="@string/vehicle_car"
+                    app:icon="@drawable/ic_car" />
+            </LinearLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/nameBox"
+                style="@style/MissionInput"
+                android:layout_marginTop="14dp"
+                android:hint="@string/vehicle_name">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
+                    android:inputType="textCapSentences"
+                    android:maxLength="40"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/vehicle_section_device" />
+
+            <LinearLayout
+                android:id="@+id/cardDevices"
+                style="@style/SettingsCard">
+
+                <TextView
+                    android:id="@+id/deviceHelp"
+                    style="@style/SettingsSummary"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="10dp" />
+
+                <!-- Los emparejados con el móvil -->
+                <LinearLayout
+                    android:id="@+id/devices"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <!-- Lo que falta para verlos: el permiso, encender el Bluetooth o emparejar alguno -->
+                <TextView
+                    android:id="@+id/deviceProblem"
+                    style="@style/SettingsTitle"
+                    android:layout_marginTop="4dp"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDevices"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="-12dp"
+                    android:layout_marginBottom="4dp"
+                    android:text="@string/vehicle_pair" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/howItWorks"
+                style="@style/SettingsSummary"
+                android:layout_marginStart="8dp"
+                android:layout_marginTop="12dp"
+                android:layout_marginEnd="8dp" />
+
+            <!-- Solo al cambiar uno que ya está: dónde está y borrarlo -->
+            <LinearLayout
+                android:id="@+id/existing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SettingsSection"
+                    android:text="@string/vehicle_section_where" />
+
+                <LinearLayout
+                    android:id="@+id/cardWhere"
+                    style="@style/SettingsCard"
+                    android:gravity="center_vertical"
+                    android:minHeight="64dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/where"
+                        style="@style/SettingsTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:textSize="16sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHere"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="-8dp"
+                        android:text="@string/vehicle_here" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDelete"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/vehicle_delete"
+                    android:textColor="#FF7A7A" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

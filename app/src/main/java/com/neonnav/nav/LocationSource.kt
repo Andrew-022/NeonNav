@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -30,6 +31,10 @@ class LocationSource(context: Context, private val onLocation: (Location) -> Uni
     var running = false
         private set
 
+    /** Desde cuándo está puesto (reloj elapsedRealtimeNanos). */
+    var startedNanos = 0L
+        private set
+
     @SuppressLint("MissingPermission")
     fun start() {
         if (running) return
@@ -37,6 +42,7 @@ class LocationSource(context: Context, private val onLocation: (Location) -> Uni
             client.lastLocation.addOnSuccessListener { loc -> if (loc != null) onLocation(loc) }
             client.requestLocationUpdates(request, callback, Looper.getMainLooper())
             running = true
+            startedNanos = SystemClock.elapsedRealtimeNanos()
         } catch (e: SecurityException) {
             Log.w("LocationSource", "Sin permiso de ubicación", e)
         }

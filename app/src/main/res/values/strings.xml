@@ -9,7 +9,7 @@
     <string name="favorite">Favorito</string>
     <string name="home_set">Guardar como casa</string>
     <string name="home_search_hint">Dirección de tu casa</string>
-    <string name="car_forget">Olvidar dónde está el coche</string>
+    <string name="car_forget">Olvidar dónde está aparcado</string>
     <string name="start">Iniciar</string>
     <string name="cancel">Cancelar</string>
     <string name="close">Cerrar</string>
@@ -67,7 +67,20 @@
     <string name="settings_frost_summary">Los bordes del mapa helados, con cristales de hielo, en el móvil y en el coche. Sale sola del 1 de diciembre al 6 de enero.</string>
     <string name="settings_bars">Barras de vida, blindaje y estamina</string>
     <string name="settings_bars_summary">Debajo del mapa del coche con el estilo GTA V, como en el radar del juego.</string>
+    <string name="settings_section_vehicles">Vehículos</string>
     <string name="settings_car">Guardar dónde aparcas el coche</string>
     <string name="settings_car_summary">Al desconectar Android Auto, apunta dónde está el móvil. Si lo desactivas, se olvida el sitio guardado.</string>
     <string name="settings_car_forgotten">Olvidado dónde estaba el coche</string>
+    <string name="vehicle_add">Añadir vehículo</string>
+    <string name="vehicle_add_summary">Una moto u otro coche. Se sabe cuándo vas en él por su Bluetooth: el casco, el manos libres…</string>
+    <string name="vehicle_edit">Cambiar vehículo</string>
+    <string name="vehicle_section_kind">Qué es</string>
+    <string name="vehicle_moto">Moto</string>
+    <string name="vehicle_car">Coche</string>
+    <string name="vehicle_name">Nombre (opcional)</string>
+    <string name="vehicle_section_device">Dispositivo Bluetooth</string>
+    <string name="vehicle_pair">Emparejar otro dispositivo</string>
+    <string name="vehicle_section_where">Dónde está</string>
+    <string name="vehicle_here">Está aquí</string>
+    <string name="vehicle_delete">Borrar vehículo</string>
 </resources>

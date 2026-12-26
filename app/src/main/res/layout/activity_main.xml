@@ -520,7 +520,7 @@
                     android:src="@drawable/ic_star_border"
                     app:tint="@color/accent" />
 
-                <!-- Solo con el coche aparcado de destino: olvidar dónde está -->
+                <!-- Solo con un vehículo aparcado de destino: olvidar dónde está -->
                 <ImageButton
                     android:id="@+id/btnForgetCar"
                     android:layout_width="48dp"

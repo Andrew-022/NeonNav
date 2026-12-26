@@ -34,9 +34,10 @@ enum class PlaceKind(val label: String) {
     TENNIS("Tenis"),
     AIRPORT("Aeropuerto"),
 
-    // Los sitios propios: tu casa y donde se quedó aparcado el coche.
+    // Los sitios propios: tu casa y donde se quedaron aparcados el coche y la moto.
     HOME("Casa"),
     CAR("Tu coche"),
+    MOTO("Tu moto"),
 
     OTHER("Sitio");
 

@@ -18,9 +18,9 @@ import com.neonnav.model.Bounds
 import com.neonnav.model.Destination
 import com.neonnav.model.LatLon
 import com.neonnav.model.Mission
-import com.neonnav.model.ParkedCar
 import com.neonnav.model.Route
 import com.neonnav.nav.NavEngine
+import com.neonnav.nav.ParkedVehicle
 import com.neonnav.nav.PlacesStore
 import com.neonnav.places.Area
 import com.neonnav.places.Outline
@@ -89,7 +89,7 @@ class MapController(
     private var fittedRoute: Route? = null
     private var missionList: List<Mission> = emptyList()
     private var savedHome: Destination? = null
-    private var savedCar: ParkedCar? = null
+    private var savedParked: List<ParkedVehicle> = emptyList()
     private var sideList: List<PlacesStore.Favorite> = emptyList()
     private val missionImages = mutableSetOf<String>()
     private var destroyed = false
@@ -556,13 +556,13 @@ class MapController(
         s.getSourceAs<GeoJsonSource>("missions")?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    // ------------------------------------------------------------------- Casa y coche aparcado
+    // ------------------------------------------------------------------- Casa y vehículos aparcados
 
-    /** Los sitios propios del mapa: la casa y el coche aparcado (null: no se pinta). */
-    fun setSavedSpots(home: Destination?, car: ParkedCar?) {
-        if (home == savedHome && car == savedCar) return
+    /** Los sitios propios del mapa: la casa (null: no se pinta) y los vehículos aparcados. */
+    fun setSavedSpots(home: Destination?, parked: List<ParkedVehicle>) {
+        if (home == savedHome && parked == savedParked) return
         savedHome = home
-        savedCar = car
+        savedParked = parked
         liveStyle()?.let {
             drawSaved(it)
             drawSideMissions(it)
@@ -570,27 +570,23 @@ class MapController(
     }
 
     private fun drawSaved(s: Style) {
-        val features = listOfNotNull(
-            savedHome?.let { savedFeature(it.lat, it.lon, PlaceKind.HOME) },
-            savedCar?.let { savedFeature(it.lat, it.lon, PlaceKind.CAR) },
-        )
+        val features = listOfNotNull(savedHome?.let { savedFeature(it.lat, it.lon, PlaceKind.HOME, PlacesStore.HOME_SPOT) }) +
+            savedParked.map { savedFeature(it.spot.lat, it.spot.lon, it.kind, it.key) }
         s.getSourceAs<GeoJsonSource>("saved")?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    private fun savedFeature(lat: Double, lon: Double, kind: PlaceKind): Feature =
+    private fun savedFeature(lat: Double, lon: Double, kind: PlaceKind, key: String): Feature =
         Feature.fromGeometry(Point.fromLngLat(lon, lat)).also {
             it.addStringProperty("icon", kind.icon)
-            it.addStringProperty("kind", kind.name)
+            it.addStringProperty("key", key)
         }
 
-    /** La casa o el coche bajo el dedo (PlaceKind.HOME o PlaceKind.CAR), si hay alguno. */
-    fun savedSpotAt(point: LatLng): PlaceKind? {
+    /** La casa (PlacesStore.HOME_SPOT) o el vehículo aparcado (su ParkedVehicle.key) bajo el dedo, si hay alguno. */
+    fun savedSpotAt(point: LatLng): String? {
         if (liveStyle() == null) return null
         val p = map.projection.toScreenLocation(point)
         val r = 24 * context.resources.displayMetrics.density
-        val hits = map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), "saved-spots")
-        val name = hits.firstOrNull()?.getStringProperty("kind") ?: return null
-        return PlaceKind.entries.firstOrNull { it.name == name }
+        return map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), "saved-spots").firstOrNull()?.getStringProperty("key")
     }
 
     // ------------------------------------------------- Misiones secundarias (los sitios favoritos)
