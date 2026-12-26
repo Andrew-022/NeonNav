@@ -426,6 +426,13 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
 
 ## 4. Limitaciones
 
+- **Si una calle sale con el sentido al revés, o cortada,** el fallo está en el mapa de OpenStreetMap,
+  y se arregla allí, no en la app: en <https://www.openstreetmap.org>, con tu cuenta (*Editar*) o, sin
+  cuenta, dejando una nota en esa calle. En Gran Canaria la mitad de las notas se atienden en unos 5
+  días (segundo semestre de 2026). El arreglo llega a las rutas uno o dos días después, sin actualizar
+  NeonNav.
+  Vale lo que hayas visto tú en la calle, o la foto aérea de Grafcan, donde se ven las flechas y los
+  STOP pintados. No vale copiarlo de Google Maps: sus condiciones y las de OpenStreetMap lo prohíben.
 - **En el coche no está en el menú de apps de Android Auto.** Se abre sola si es la última app de
   navegación que usaste (ver sección 2).
 - **No hay tráfico en tiempo real.** Las rutas son por la vía más rápida sin tener en cuenta
