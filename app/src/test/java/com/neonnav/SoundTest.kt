@@ -197,7 +197,8 @@ class SoundTest {
         activity.setContentView(FrameLayout(activity).apply { addView(button, 100, 100) })
         looper.idle()
         val picked = mutableListOf<SoundMode>()
-        SoundMenu(button) { picked += it }.show(SoundMode.RADARS, Color.CYAN, Color.DKGRAY)
+        val menu = SoundMenu(button) { picked += it }
+        menu.show(SoundMode.RADARS, Color.CYAN, Color.DKGRAY)
         val popup = shadowOf(app).latestPopupWindow
         assertTrue(popup.isShowing)
         val rows = (popup.contentView as ViewGroup).let { v -> (0 until v.childCount).map { v.getChildAt(it) as TextView } }
@@ -206,6 +207,12 @@ class SoundTest {
         rows[2].performClick()
         assertEquals(listOf(SoundMode.SILENT), picked)
         assertFalse("Se cierra al elegir", popup.isShowing)
+        // Al salir de la app con él abierto, también.
+        menu.show(SoundMode.SILENT, Color.CYAN, Color.DKGRAY)
+        val again = shadowOf(app).latestPopupWindow
+        assertTrue(again.isShowing)
+        menu.close()
+        assertFalse(again.isShowing)
     }
 
     // ------------------------------------------------------------------ Ayudas

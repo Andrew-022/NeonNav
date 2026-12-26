@@ -173,6 +173,7 @@ class MainActivity : AppCompatActivity() {
 
     // Misiones: panel, ficha, editor y "misión completada" (ver MissionsUi).
     private lateinit var missionsUi: MissionsUi
+    private lateinit var soundMenu: SoundMenu
 
     /** Galería del sistema para las fotos de las misiones (no pide permisos). */
     private val imagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -425,6 +426,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        soundMenu.close()
         if (!gpsWhileResumed) NavEngine.releaseLocation("phone")
         b.mapView.onStop()
         super.onStop()
@@ -1683,7 +1685,7 @@ class MainActivity : AppCompatActivity() {
         b.btnTheme.setOnClickListener {
             toast("Estilo: ${NavEngine.cycleTheme()}")
         }
-        val soundMenu = SoundMenu(b.btnSound) { mode ->
+        soundMenu = SoundMenu(b.btnSound) { mode ->
             NavEngine.setSound(mode)
             toast(mode.title)
             // Para saber cómo suena, y a qué volumen, sin esperar a un radar.

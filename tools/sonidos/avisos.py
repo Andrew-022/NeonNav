@@ -19,7 +19,12 @@ RATE = 22050
 # Un instante de silencio delante: los cascos y manos libres por Bluetooth se comen el principio de
 # un sonido cuando no estaba sonando nada.
 LEAD = 0.15
-PEAK = 0.55
+
+# El volumen de cada uno (el pico, de 0 a 1). Medido como lo percibe el oído, quedan 2 o 3 dB por encima
+# de la voz de Android en español: se notan sin dar un susto a quien los lleva en el casco. Un pitido
+# seguido suena mucho más fuerte que una voz con el mismo pico; por eso el suyo es más bajo.
+AHEAD_PEAK = 0.45
+NEAR_PEAK = 0.29
 
 
 def note(freq, seconds, decay=None, partials=((1, 1.0), (2, 0.25), (3, 0.08))):
@@ -50,9 +55,9 @@ def mix(*tracks):
     return total
 
 
-def write(path, samples):
+def write(path, samples, peak):
     top = max(abs(v) for v in samples)
-    data = array.array("h", (int(round(v / top * PEAK * 32767)) for v in samples))
+    data = array.array("h", (int(round(v / top * peak * 32767)) for v in samples))
     if sys.byteorder == "big":
         data.byteswap()
     with wave.open(path, "wb") as f:
@@ -70,8 +75,8 @@ def main():
     # Un timbre más seco, para que no se confunda con el otro.
     beep = note(1760.0, 0.085, partials=((1, 1.0), (3, 0.22), (5, 0.07)))
     near = silence(LEAD) + sum((beep + silence(0.075) for _ in range(4)), [])
-    write(os.path.join(raw, "radar_ahead.wav"), ahead)
-    write(os.path.join(raw, "radar_near.wav"), near)
+    write(os.path.join(raw, "radar_ahead.wav"), ahead, AHEAD_PEAK)
+    write(os.path.join(raw, "radar_near.wav"), near, NEAR_PEAK)
 
 
 if __name__ == "__main__":

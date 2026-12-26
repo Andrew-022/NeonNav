@@ -11,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
-import androidx.core.view.doOnDetach
 import androidx.core.widget.TextViewCompat
 import com.neonnav.nav.SoundMode
 import kotlin.math.max
@@ -22,6 +21,13 @@ import kotlin.math.roundToInt
  * Sale a la izquierda del botón y se cierra al elegir, al tocar fuera o con Atrás.
  */
 class SoundMenu(private val button: View, private val onPick: (SoundMode) -> Unit) {
+    private var popup: PopupWindow? = null
+
+    /** Al dejar la pantalla: un menú abierto no puede quedarse sin ella. */
+    fun close() {
+        popup?.dismiss()
+        popup = null
+    }
 
     fun show(current: SoundMode, accent: Int, cardColor: Int) {
         val rows = LinearLayout(button.context).apply {
@@ -32,7 +38,7 @@ class SoundMenu(private val button: View, private val onPick: (SoundMode) -> Uni
         for (mode in SoundMode.entries) {
             rows.addView(
                 row(mode, mode == current, accent) {
-                    popup.dismiss()
+                    close()
                     onPick(mode)
                 },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ROW_DP)),
@@ -47,7 +53,7 @@ class SoundMenu(private val button: View, private val onPick: (SoundMode) -> Uni
             },
         )
         popup.elevation = dp(8).toFloat()
-        button.doOnDetach { popup.dismiss() }
+        this.popup = popup
         rows.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         popup.showAsDropDown(button, -(rows.measuredWidth + dp(10)), -(button.height + rows.measuredHeight) / 2)
     }
@@ -65,7 +71,8 @@ class SoundMenu(private val button: View, private val onPick: (SoundMode) -> Uni
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), 0, dp(20), 0)
             setTextColor(color)
-            setCompoundDrawablesRelativeWithIntrinsicBounds(mode.icon, 0, 0, 0)
+            // (A la izquierda, no "al principio": así cuenta en el ancho aunque el menú aún no esté en pantalla.)
+            setCompoundDrawablesWithIntrinsicBounds(mode.icon, 0, 0, 0)
             TextViewCompat.setCompoundDrawableTintList(this, ColorStateList.valueOf(color))
             compoundDrawablePadding = dp(14)
             background = RippleDrawable(

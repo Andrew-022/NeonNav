@@ -111,7 +111,20 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   «Misiones secundarias»).
   Favoritos y recientes salen también al tocar el buscador.
 - Botones laterales: **engranaje** (abre **Ajustes**), **capas** (cambia el estilo), **altavoz**
-  (silencia la voz) y **diana** (vuelve a centrar el mapa en ti).
+  (elige qué se oye) y **diana** (vuelve a centrar el mapa en ti).
+- El **altavoz** funciona como el de Google Maps. En el móvil abre un menú con tres opciones; en el
+  coche, cada toque pasa a la siguiente y dice cuál queda, para no tener que mirar. El dibujo del
+  botón es el de la opción puesta, que se guarda para la próxima vez:
+
+  | Opción                     | Qué se oye                                                     |
+  |----------------------------|----------------------------------------------------------------|
+  | **Indicaciones completas** | Los giros y los radares                                        |
+  | **Solo radares**           | Los avisos de radar, con su sonido y su voz; de la ruta, nada  |
+  | **En silencio**            | Nada                                                           |
+
+  Lo que se ve no cambia: las indicaciones y la tarjeta del radar salen con las tres. Al elegir
+  *Solo radares* en el móvil suena el aviso una vez, para que lo reconozcas y ajustes el volumen (es
+  el de la música).
 - Puedes abrir en NeonNav ubicaciones compartidas desde otras apps (enlaces `geo:`).
 
 **Ajustes** (el engranaje de los botones laterales)
@@ -313,14 +326,21 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   - **Tenerife**: 15 fijos y los tramos de la TF-5 y de la TF-655.
   - **Fuerteventura**: 3 fijos. **La Palma**: 5. En La Gomera y El Hierro no hay ninguno.
 - Al acercarte a uno **en el sentido que vigila**, unos 20 segundos antes (entre 250 y 900 m):
-  - la voz dice, por ejemplo, «Radar a 500 metros, límite 100»;
+  - suenan dos notas y la voz dice, por ejemplo, «Radar a 500 metros, límite 100»;
   - arriba sale una tarjeta con la señal, la distancia y la carretera, que se quita al pasarlo
     (la distancia sale en rojo si vas por encima del límite);
   - en el coche sale una tarjeta igual, con los metros bajando, que también se quita al pasarlo
     (si la cierras, ese radar ya no la vuelve a sacar; al acabar el tramo sale «Fin del tramo»
     unos segundos).
+- **Justo antes de pasar** por él, a unos 6 segundos (200 m a 120 km/h, 85 m a 50), suenan cuatro
+  pitidos cortos. En un tramo, al llegar a su inicio. Si el primer aviso ya salió muy cerca, porque
+  acabas de entrar en su calle, no se repite.
+- Qué se oye se elige en el altavoz del mapa (ver «En el móvil»): con *Solo radares* suena esto y nada
+  más. Los sonidos van por el mismo canal que la voz: bajan la música mientras suenan y salen por el
+  casco o los altavoces del coche.
 - Avisa aunque no lleves ruta, mientras el mapa esté en pantalla o NeonNav abierto en el coche.
-  Con una ruta en marcha avisa también con el móvil bloqueado (solo con la voz).
+  Con una ruta en marcha avisa también con el móvil bloqueado (con el sonido y la voz). En la moto,
+  con el móvil bloqueado y sin ruta, no avisa.
   No avisa a menos de 15 km/h, ni por la otra calzada o una calle paralela.
 - **Tramos** (como el de la GC-23, del km 1,4 al 4,0, en un solo sentido): al entrar, la tarjeta
   enseña tu **velocidad media** y lo que queda del tramo. Si la media pasa del límite, se pone en
@@ -366,7 +386,8 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   mismos que en el móvil. Con una misión, el botón dice **Iniciar misión** y al llegar sale
   **«¡Misión completada!»** (o **«¡Misión secundaria completada!»** en un favorito).
 - Botones del mapa: mover el mapa, centrar, acercar y alejar.
-- Durante el guiado: **Salir**, silenciar la voz y cambiar el estilo.
+- Durante el guiado: **Salir**, el **altavoz** (cada toque pasa de *Indicaciones completas* a *Solo
+  radares* y a *En silencio*) y cambiar el estilo.
 - Lo que hagas en el móvil se ve en el coche, y al revés: es la misma navegación.
 
 **Batería**
@@ -494,6 +515,10 @@ Lo que sí hace Android Auto es abrir sola, al conectar, la última app de naveg
   ```
   y abre <http://localhost:8765/preview/index.html>. Arriba tienes botones para cambiar de estilo
   y de vista.
+
+- Los dos avisos de los radares los hace `tools/sonidos/avisos.py`, sin muestras ni sonidos de nadie.
+  Para cambiarlos, toca sus notas o su volumen y ejecuta `python tools/sonidos/avisos.py` (no hay que
+  instalar nada más que Python): los escribe en `app/src/main/res/raw`.
 
 ## 6. Compilar de nuevo
 
