@@ -27,8 +27,8 @@ function mask(steps) {
   }).join('');
   return { id, def: `<mask id="${id}" maskUnits="userSpaceOnUse" x="-4" y="-4" width="32" height="32">${parts}</mask>` };
 }
-// Tu casa y tu coche: en GTA V y Vice '86 van con el color del estilo (accent de themes.json).
-const OWN = ['HOME', 'CAR'];
+// Tu casa, tu coche y tu moto: en GTA V y Vice '86 van con el color del estilo (accent de themes.json).
+const OWN = ['HOME', 'CAR', 'MOTO'];
 const ink = (kind, color) => OWN.includes(kind) ? color : '#fff';
 // Casilla de GTA VI (mismos números que PlaceIcons.kt): fondo liso, borde fino y dibujo grande.
 const TILE = { r: 4.4, stroke: 1.7, glyph: 1.067, border: '#504f53', red: '#da6664', ink: '#333334' };

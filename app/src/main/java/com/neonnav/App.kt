@@ -2,6 +2,7 @@ package com.neonnav
 
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
+import com.neonnav.nav.AppVisibility
 import com.neonnav.nav.NavEngine
 import com.neonnav.places.GooglePlaces
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +20,7 @@ class App : Application() {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         MapLibre.getInstance(this)
         NavEngine.init(this)
+        registerActivityLifecycleCallbacks(AppVisibility)
         // Las misiones que trae la versión de pruebas (seed.json, si lo hay; la de Google Play no lo lleva):
         // solo la primera vez, o sus fotos si llegan después.
         NavEngine.missions.applyBundledSeed()

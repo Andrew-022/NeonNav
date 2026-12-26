@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
  * - "outline": el dibujo en blanco con contorno negro, sin fondo (GTA V);
  * - "blip": círculo oscuro con aro y dibujo blancos, como los demás puntos de Vice '86.
  *
- * Tu casa y tu coche, en GTA V y Vice '86, van con el color del estilo en vez de en blanco (como los
+ * Tu casa, tu coche y tu moto, en GTA V y Vice '86, van con el color del estilo en vez de en blanco (como los
  * sitios propios del jugador en los juegos), para que no se confundan con los demás.
  *
  * preview/icons.html enseña los mismos dibujos en el navegador, para retocarlos sin compilar.
@@ -53,7 +53,7 @@ object PlaceIcons {
     /** El icono de un tipo de sitio con el estilo del tema (se guarda: se pide muchas veces). */
     fun bitmap(context: Context, theme: MapTheme, kind: PlaceKind): Bitmap {
         val dm = context.resources.displayMetrics
-        val own = kind == PlaceKind.HOME || kind == PlaceKind.CAR
+        val own = kind == PlaceKind.HOME || kind == PlaceKind.CAR || kind == PlaceKind.MOTO
         val ink = if (own) theme.color("accent") else Color.WHITE
         val key = "${style(theme)}/${kind.name}/${dm.densityDpi}" + if (own) "/$ink" else ""
         synchronized(cache) { cache[key]?.let { return it } }

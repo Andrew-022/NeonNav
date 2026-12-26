@@ -1,0 +1,446 @@
+package com.neonnav
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.location.Location
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.View
+import android.widget.TextView
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.testing.TestCarContext
+import androidx.test.core.app.ApplicationProvider
+import com.neonnav.car.PlacesCarScreen
+import com.neonnav.model.Destination
+import com.neonnav.model.LatLon
+import com.neonnav.model.Maneuver
+import com.neonnav.model.ParkedCar
+import com.neonnav.model.Route
+import com.neonnav.model.Vehicle
+import com.neonnav.nav.NavEngine
+import com.neonnav.nav.NavigationService
+import com.neonnav.nav.VehicleTracker
+import com.neonnav.nav.VehiclesStore
+import com.neonnav.places.PlaceKind
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
+
+/**
+ * Los otros vehículos (la moto): al conectarse su Bluetooth te has subido y al desconectarse te has
+ * bajado, y ahí queda aparcada; solo, si se puede leer la ubicación, o tocando un aviso.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class VehiclesTest {
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+    private val helmet: BluetoothDevice = adapter.getRemoteDevice("00:11:22:33:44:55")
+    private val watch: BluetoothDevice = adapter.getRemoteDevice("66:77:88:99:AA:BB")
+    private var service: ServiceController<NavigationService>? = null
+
+    // Sitios públicos de Las Palmas de Gran Canaria (solo para las pruebas).
+    private val park = LatLon(28.1408, -15.4307)
+    private val square = LatLon(28.1135, -15.4196)
+    private val old = ParkedCar(square.lat, square.lon, 1L)
+
+    @Before
+    fun setUp() {
+        NavEngine.init(app)
+        NavEngine.awaitRadars()
+        NavEngine.setStateForTest(NavEngine.State.Idle)
+    }
+
+    @After
+    fun tearDown() {
+        service?.destroy()
+        NavEngine.vehicles.all.value.forEach { NavEngine.vehicles.delete(it.id) }
+        NavEngine.releaseLocation("phone")
+        NavEngine.setStateForTest(NavEngine.State.Idle)
+    }
+
+    private fun moto(name: String = "") = NavEngine.vehicles.add(Vehicle.Kind.MOTO, name, helmet.address, "Casco")
+
+    private fun now(id: String): Vehicle = NavEngine.vehicles.get(id)!!
+
+    /**
+     * El aviso de Android, tal cual lo manda, al receptor que diga el manifiesto (Robolectric no se los
+     * reparte a los de la app).
+     */
+    private fun bluetooth(connected: Boolean, device: BluetoothDevice = helmet, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) {
+        val intent = Intent(if (connected) BluetoothDevice.ACTION_ACL_CONNECTED else BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            .putExtra(BluetoothDevice.EXTRA_DEVICE, device)
+        transport?.let { intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, it) }
+        val target = app.packageManager.queryBroadcastReceivers(intent, 0).single().activityInfo
+        // El aviso lo manda la app de Bluetooth de Android, no el sistema: sin exportar, no llegaría.
+        assertTrue(target.exported)
+        (Class.forName(target.name).getDeclaredConstructor().newInstance() as BroadcastReceiver).onReceive(app, intent)
+        idle()
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun fix(at: LatLon, accuracy: Float = 8f) = NavEngine.onRawLocation(
+        Location("gps").apply {
+            latitude = at.lat
+            longitude = at.lon
+            this.accuracy = accuracy
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        },
+    )
+
+    private fun notifications(): List<Notification> =
+        shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
+
+    private fun titles(): List<String> = notifications().map { it.extras.getCharSequence(Notification.EXTRA_TITLE).toString() }
+
+    /** Arranca el servicio de verdad (Robolectric solo apunta que se ha pedido). */
+    private fun startService(intent: Intent) {
+        service = Robolectric.buildService(NavigationService::class.java, intent).create().startCommand(0, 1)
+        idle()
+    }
+
+    private fun assertAt(expected: LatLon, spot: ParkedCar?) {
+        assertNotNull(spot)
+        assertEquals(expected.lat, spot!!.lat, 1e-9)
+        assertEquals(expected.lon, spot.lon, 1e-9)
+    }
+
+    @Test
+    fun gettingOffParksItWhereThePhoneIs() {
+        val id = moto().id
+        NavEngine.vehicles.update(id) { it.copy(parked = old) }
+        assertEquals(listOf("Tu moto"), NavEngine.parkedNow().map { it.name })
+
+        bluetooth(connected = true)
+        assertNotNull(now(id).ride)
+        assertTrue(NavEngine.vehicles.riding)
+        // Vas en ella: no sale aparcada en ningún sitio.
+        assertTrue(NavEngine.parkedNow().isEmpty())
+
+        fix(park)
+        val before = System.currentTimeMillis()
+        bluetooth(connected = false)
+        assertNull(now(id).ride)
+        assertAt(park, now(id).parked)
+        assertTrue(now(id).parked!!.savedAt >= before)
+        val spot = NavEngine.parkedNow().single()
+        assertEquals(PlaceKind.MOTO, spot.kind)
+        assertTrue(spot.destination().address, spot.destination().address.startsWith("Aparcada hoy a la"))
+        assertEquals(spot, NavEngine.parkedAt(spot.destination()))
+        // Con la app cerrada, un aviso sin sonido dice que ya está.
+        assertEquals(listOf("Tu moto"), titles())
+        // Queda guardado aunque la app se cierre justo después.
+        assertEquals(now(id), VehiclesStore(app).get(id))
+    }
+
+    @Test
+    fun otherBluetoothDevicesDoNothing() {
+        val v = moto()
+        bluetooth(connected = true, device = watch)
+        fix(park)
+        bluetooth(connected = false, device = watch)
+        assertEquals(v, now(v.id))
+        assertTrue(titles().isEmpty())
+    }
+
+    @Test
+    fun withTheAppClosedItAsksAndOneTapParksIt() {
+        val id = moto().id
+        NavEngine.vehicles.update(id) { it.copy(parked = old) }
+        bluetooth(connected = true)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(12))
+        bluetooth(connected = false)
+        // No se sabe dónde ha quedado: donde estaba antes ya no vale, y lo pregunta.
+        assertNull(now(id).parked)
+        assertEquals(listOf("¿Has dejado aquí la moto?"), titles())
+
+        // Al tocarlo se busca la posición (en primer plano, que es lo que deja leerla) y queda apuntada.
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val tapped = shadowOf(notifications().single().contentIntent)
+        assertTrue(tapped.isForegroundServiceIntent)
+        startService(tapped.savedIntent)
+        assertEquals(listOf("Apuntando dónde está la moto…"), titles())
+        fix(park, accuracy = 60f) // todavía poco precisa: espera otra mejor
+        idle()
+        assertNull(now(id).parked)
+        fix(park, accuracy = 6f)
+        idle()
+        assertAt(park, now(id).parked)
+        assertTrue(titles().contains("Tu moto"))
+        assertTrue(shadowOf(service!!.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun ifNoGoodPositionComesTheBestOneCountsAndWithoutAnyItAsksAgain() {
+        val id = moto().id
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        startService(NavigationService.parkIntent(app, id))
+        fix(square, accuracy = 900f) // aproximada: no sirve
+        fix(park, accuracy = 45f)
+        fix(square, accuracy = 80f)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(26))
+        assertAt(park, now(id).parked)
+
+        NavEngine.vehicles.update(id) { it.copy(parked = null) }
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(20))
+        service!!.destroy()
+        startService(NavigationService.parkIntent(app, id))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(26))
+        assertNull(now(id).parked)
+        assertTrue(titles().toString(), titles().contains("No he podido ver dónde está la moto"))
+    }
+
+    @Test
+    fun afterAMomentConnectedItStaysWhereItWasUntilYouAnswer() {
+        // El casco se enciende y se apaga en casa: la moto no se ha movido. Pregunta igual, por si acaso.
+        val id = moto().id
+        NavEngine.vehicles.update(id) { it.copy(parked = old) }
+        bluetooth(connected = true)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(40))
+        bluetooth(connected = false)
+        assertEquals(old, now(id).parked)
+        assertEquals(listOf("¿Has dejado aquí la moto?"), titles())
+    }
+
+    @Test
+    fun gettingOnAgainTakesTheQuestionAway() {
+        val id = moto("Vespa").id
+        bluetooth(connected = true)
+        bluetooth(connected = false)
+        assertEquals(listOf("¿Has dejado aquí «Vespa»?"), titles())
+        bluetooth(connected = true)
+        assertTrue(titles().isEmpty())
+        assertNotNull(now(id).ride)
+    }
+
+    @Test
+    fun youGetOffWhenItsLastBluetoothLinkGoes() {
+        // Un casco con dos enlaces: el del audio y el de bajo consumo, para la app del fabricante.
+        val id = moto().id
+        bluetooth(connected = true)
+        bluetooth(connected = true, transport = BluetoothDevice.TRANSPORT_LE)
+        fix(park)
+        bluetooth(connected = false, transport = BluetoothDevice.TRANSPORT_LE)
+        assertNotNull(now(id).ride)
+        assertNull(now(id).parked)
+        bluetooth(connected = false)
+        assertNull(now(id).ride)
+        assertAt(park, now(id).parked)
+    }
+
+    @Test
+    fun beforeAndroid13TheLinkIsUnknownAndCountsTheSame() {
+        val id = moto().id
+        bluetooth(connected = true, transport = null)
+        assertNotNull(now(id).ride)
+        fix(park)
+        bluetooth(connected = false, transport = null)
+        assertAt(park, now(id).parked)
+    }
+
+    @Test
+    fun anOldPositionIsNotWhereYouGotOff() {
+        // NeonNav se usó al salir y se cerró: esa posición es la de la salida, no la de llegada.
+        val id = moto().id
+        fix(square)
+        bluetooth(connected = true)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(8))
+        bluetooth(connected = false)
+        assertNull(now(id).parked)
+        assertEquals(listOf("¿Has dejado aquí la moto?"), titles())
+    }
+
+    @Test
+    fun aRideFromBeforeRestartingThePhoneIsOver() {
+        val id = moto().id
+        NavEngine.vehicles.update(id) { it.copy(parked = old) }
+        bluetooth(connected = true)
+        // Cerrar y abrir la app en marcha no la acaba.
+        assertNotNull(VehiclesStore(app).get(id)!!.ride)
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 7)
+        val after = VehiclesStore(app).get(id)!!
+        assertNull(after.ride)
+        // Iba en marcha: donde estaba antes de ese viaje ya no vale.
+        assertNull(after.parked)
+    }
+
+    @Test
+    fun theServiceStaysForTheRideWhenTheRouteEnds() {
+        val id = moto().id
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val dest = Destination("Plaza de la Feria", "", square.lat, square.lon)
+        NavEngine.setStateForTest(navigatingTo(dest))
+        startService(Intent(app, NavigationService::class.java))
+        assertEquals(listOf("Plaza de la Feria"), titles())
+        bluetooth(connected = true)
+        assertEquals(listOf("Plaza de la Feria"), titles())
+
+        // Llegas: se acaba la ruta, pero sigues en la moto.
+        NavEngine.stopNavigation()
+        idle()
+        assertEquals(listOf("Vas en la moto"), titles())
+        assertFalse(shadowOf(service!!.get()).isStoppedBySelf)
+
+        // Te bajas un rato después: se busca dónde estás, sin preguntar nada.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(4))
+        bluetooth(connected = false)
+        assertEquals(listOf("Apuntando dónde está la moto…"), titles())
+        fix(park)
+        idle()
+        assertAt(park, now(id).parked)
+        assertTrue(shadowOf(service!!.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun aRouteIsNotForgottenWhileYouRide() {
+        moto()
+        val dest = Destination("Plaza de la Feria", "", square.lat, square.lon)
+        val stopped = Duration.ofMinutes(25)
+        // Sin moverte y sin ir en nada, la ruta se acaba sola.
+        NavEngine.setStateForTest(NavEngine.State.Preview(dest, navigatingTo(dest).route, loading = false, error = null))
+        NavEngine.startNavigation()
+        shadowOf(Looper.getMainLooper()).idleFor(stopped)
+        assertEquals(NavEngine.State.Idle, NavEngine.state.value)
+        // En la moto, no: puede ser un atasco.
+        bluetooth(connected = true)
+        NavEngine.setStateForTest(NavEngine.State.Preview(dest, navigatingTo(dest).route, loading = false, error = null))
+        NavEngine.startNavigation()
+        shadowOf(Looper.getMainLooper()).idleFor(stopped)
+        assertTrue(NavEngine.state.value is NavEngine.State.Navigating)
+        NavEngine.stopNavigation()
+    }
+
+    @Test
+    fun onOpeningTheAppAMissedNoticeIsPutRight() {
+        val id = moto().id
+        NavEngine.vehicles.update(id) { it.copy(parked = old) }
+        // Su Bluetooth ya estaba conectado y no llegó el aviso (o se acaba de añadir el vehículo): vas en ella.
+        shadowOf(helmet).setConnected(true)
+        VehicleTracker.onAppVisible()
+        assertNotNull(now(id).ride)
+        // Y al desconectarse, te has bajado, sea cual sea el enlace.
+        fix(park)
+        bluetooth(connected = false, transport = BluetoothDevice.TRANSPORT_LE)
+        assertAt(park, now(id).parked)
+
+        // Al revés: te bajaste con la app forzada a cerrar. Ya no vas en ella, y a saber dónde quedó.
+        bluetooth(connected = true)
+        VehicleTracker.onAppVisible()
+        assertNotNull(now(id).ride)
+        shadowOf(helmet).setConnected(false)
+        VehicleTracker.onAppVisible()
+        assertNull(now(id).ride)
+        assertNull(now(id).parked)
+        assertFalse(titles().contains("¿Has dejado aquí la moto?"))
+    }
+
+    @Test
+    fun openingTheAppDuringTheRideKeepsItsServiceUntilYouGetOff() {
+        moto()
+        shadowOf(helmet).setConnected(true)
+        // Sin permiso de ubicación el servicio no puede hacer nada: ni se intenta.
+        VehicleTracker.onAppVisible()
+        assertNull(shadowOf(app).nextStartedService)
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        VehicleTracker.onAppVisible()
+        assertEquals(NavigationService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+    }
+
+    @Test
+    fun deletingItTakesItsNoticeAway() {
+        val v = moto()
+        bluetooth(connected = true)
+        bluetooth(connected = false)
+        NavEngine.vehicles.delete(v.id)
+        VehicleTracker.forget(v.id)
+        assertTrue(titles().isEmpty())
+        assertNull(VehiclesStore(app).byAddress(helmet.address))
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun theCarListShowsTheParkedMotorbikeButNotTheCarYouAreIn() {
+        val id = moto().id
+        NavEngine.vehicles.update(id) { it.copy(parked = ParkedCar(park.lat, park.lon, System.currentTimeMillis())) }
+        NavEngine.places.setParkedCar(old)
+        assertEquals(listOf("Tu coche", "Tu moto"), NavEngine.parkedNow().map { it.name })
+        NavEngine.carConnected()
+        try {
+            val list = PlacesCarScreen(TestCarContext.createCarContext(app)).onGetTemplate() as ListTemplate
+            assertEquals("Vehículos", list.sectionedLists.first().header.toString())
+            val row = list.sectionedLists.first().itemList.items.single() as Row
+            assertEquals("Tu moto", row.title.toString())
+            assertTrue(row.texts.single().toString().startsWith("Aparcada hoy"))
+        } finally {
+            NavEngine.carDisconnected()
+            NavEngine.places.setParkedCar(null)
+        }
+    }
+
+    @Test
+    fun addingAMotorbikeFromSettings() {
+        shadowOf(app).grantPermissions(
+            Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS,
+        )
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(helmet).setName("Casco de prueba")
+        shadowOf(watch).setName("Reloj de prueba")
+        shadowOf(adapter).setBondedDevices(setOf(helmet, watch))
+
+        val screen = Robolectric.buildActivity(VehicleActivity::class.java, VehicleActivity.intent(app)).setup().get()
+        // Sin dispositivo elegido no se guarda.
+        screen.findViewById<View>(R.id.btnSave).performClick()
+        assertTrue(NavEngine.vehicles.all.value.isEmpty())
+        row(screen.findViewById(R.id.devices), "Casco de prueba").performClick()
+        screen.findViewById<TextView>(R.id.name).text = "Vespa"
+        screen.findViewById<View>(R.id.btnSave).performClick()
+        val v = NavEngine.vehicles.all.value.single()
+        assertEquals(listOf(Vehicle.Kind.MOTO, "Vespa", helmet.address, "Casco de prueba"), listOf(v.kind, v.name, v.address, v.device))
+        assertTrue(screen.isFinishing)
+
+        // En Ajustes sale con su dispositivo, y debajo sigue «Añadir vehículo».
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        idle()
+        val rows = settings.findViewById<android.view.ViewGroup>(R.id.vehicles)
+        assertEquals("Casco de prueba · todavía no se sabe dónde está", row(rows, "Vespa").findViewById<TextView>(R.id.summary).text.toString())
+        assertNotNull(row(rows, "Añadir vehículo"))
+
+        // Al añadir otro, el casco ya no se puede elegir: es el de la moto.
+        val second = Robolectric.buildActivity(VehicleActivity::class.java, VehicleActivity.intent(app)).setup().get()
+        val taken = row(second.findViewById(R.id.devices), "Casco de prueba")
+        assertFalse(taken.isEnabled)
+        assertEquals("Ya es el de «Vespa»", taken.findViewById<TextView>(R.id.detail).text.toString())
+    }
+
+    private fun row(list: android.view.ViewGroup, title: String): View =
+        (0 until list.childCount).map { list.getChildAt(it) }.first { it.findViewById<TextView>(R.id.title)?.text?.toString() == title }
+
+    private fun navigatingTo(d: Destination): NavEngine.State.Navigating {
+        val maneuver = Maneuver(1, "Sigue", null, null, null, emptyList(), 0, 1, 3000.0, 300.0, 0)
+        val route = Route(listOf(park, d.latLon), listOf(maneuver), 3000.0, 300.0)
+        return NavEngine.State.Navigating(d, route, NavEngine.Progress(0, 3000.0, 3000.0, 300.0, 0), rerouting = false)
+    }
+}

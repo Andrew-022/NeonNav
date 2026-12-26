@@ -14,10 +14,12 @@ import com.neonnav.geo.Geo
 import com.neonnav.model.Destination
 import com.neonnav.model.Mission
 import com.neonnav.nav.NavEngine
+import com.neonnav.nav.ParkedVehicle
+import com.neonnav.places.PlaceKind
 import com.neonnav.util.Format
 import kotlin.math.max
 
-/** Casa, misiones, favoritos y destinos recientes (los mismos que en el móvil). */
+/** Casa, los otros vehículos aparcados, misiones, favoritos y destinos recientes (los mismos que en el móvil). */
 class PlacesCarScreen(carContext: CarContext) : Screen(carContext) {
 
     @Suppress("DEPRECATION")
@@ -26,9 +28,10 @@ class PlacesCarScreen(carContext: CarContext) : Screen(carContext) {
             carContext.getCarService(ConstraintManager::class.java)
                 .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
         }.getOrDefault(6).coerceIn(2, 12)
-        // La casa, arriba del todo y fuera de las demás listas.
+        // La casa y los otros vehículos aparcados (el coche no: vas en él), arriba del todo y fuera de las demás listas.
         val home = NavEngine.places.home.value
-        val limit = if (home != null) (maxItems - 1).coerceAtLeast(1) else maxItems
+        val parked = NavEngine.parkedNow().take(2)
+        val limit = (maxItems - parked.size - (if (home != null) 1 else 0)).coerceAtLeast(1)
         val here = NavEngine.currentLatLon()
         val allMissions = NavEngine.missions.all().let { all ->
             if (here == null) all else all.sortedBy { Geo.distance(here, it.place.latLon) }
@@ -46,7 +49,7 @@ class PlacesCarScreen(carContext: CarContext) : Screen(carContext) {
         val builder = ListTemplate.Builder()
             .setTitle(if (missions.isEmpty()) "Mis sitios" else "Misiones y sitios")
             .setHeaderAction(Action.BACK)
-        if (home == null && missions.isEmpty() && favorites.isEmpty() && recents.isEmpty()) {
+        if (home == null && parked.isEmpty() && missions.isEmpty() && favorites.isEmpty() && recents.isEmpty()) {
             builder.setSingleList(
                 ItemList.Builder()
                     .setNoItemsMessage("Aún no hay sitios. Guarda tu casa, marca favoritos con la estrella o crea misiones en el móvil.")
@@ -54,6 +57,7 @@ class PlacesCarScreen(carContext: CarContext) : Screen(carContext) {
             )
         } else {
             if (home != null) builder.addSectionedList(SectionedItemList.create(list(listOf(home), R.drawable.ic_home), "Casa"))
+            if (parked.isNotEmpty()) builder.addSectionedList(SectionedItemList.create(parkedList(parked), "Vehículos"))
             if (missions.isNotEmpty()) builder.addSectionedList(SectionedItemList.create(missionList(missions), "Misiones"))
             // Los favoritos son las misiones secundarias, como en el panel de misiones del móvil.
             if (favorites.isNotEmpty()) builder.addSectionedList(SectionedItemList.create(list(favorites, R.drawable.ic_star), "Misiones secundarias"))
@@ -80,17 +84,26 @@ class PlacesCarScreen(carContext: CarContext) : Screen(carContext) {
         return list.build()
     }
 
+    /** La moto, "Aparcada hoy a las 18:42". */
+    private fun parkedList(items: List<ParkedVehicle>): ItemList {
+        val list = ItemList.Builder()
+        items.forEach { list.addItem(row(it.destination(), if (it.kind == PlaceKind.MOTO) R.drawable.ic_moto else R.drawable.ic_car)) }
+        return list.build()
+    }
+
     private fun list(items: List<Destination>, icon: Int): ItemList {
         val list = ItemList.Builder()
-        items.forEach { d ->
-            val row = Row.Builder()
-                .setTitle(d.name)
-                .setImage(CarNav.icon(carContext, icon))
-                .setOnClickListener { go(d) }
-            if (d.address.isNotBlank()) row.addText(d.address)
-            list.addItem(row.build())
-        }
+        items.forEach { list.addItem(row(it, icon)) }
         return list.build()
+    }
+
+    private fun row(d: Destination, icon: Int): Row {
+        val row = Row.Builder()
+            .setTitle(d.name)
+            .setImage(CarNav.icon(carContext, icon))
+            .setOnClickListener { go(d) }
+        if (d.address.isNotBlank()) row.addText(d.address)
+        return row.build()
     }
 
     private fun go(d: Destination) {

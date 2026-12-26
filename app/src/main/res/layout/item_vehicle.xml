@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un vehículo en Ajustes (o «Añadir vehículo»): su icono, su nombre y dónde está -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/SettingsRow">
+
+    <ImageView
+        android:id="@+id/icon"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="14dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_add"
+        app:tint="@color/accent" />
+
+    <LinearLayout style="@style/SettingsTexts">
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/SettingsTitle"
+            android:text="@string/vehicle_add" />
+
+        <TextView
+            android:id="@+id/summary"
+            style="@style/SettingsSummary"
+            android:text="@string/vehicle_add_summary" />
+    </LinearLayout>
+</LinearLayout>

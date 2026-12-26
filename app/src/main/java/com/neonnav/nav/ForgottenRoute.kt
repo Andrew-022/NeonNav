@@ -4,9 +4,10 @@ import com.neonnav.geo.Geo
 import com.neonnav.model.LatLon
 
 /**
- * Una ruta olvidada: navegando sin el coche conectado y sin moverte más de [RADIUS_M] metros durante
- * [limitMs]. Se acaba sola, porque navegando el GPS va cada segundo y, con la app delante, la pantalla
- * no se apaga. Con el coche conectado nunca (y vuelve a contar desde que se desconecta).
+ * Una ruta olvidada: navegando sin el coche conectado (ni el Bluetooth de otro vehículo) y sin moverte
+ * más de [RADIUS_M] metros durante [limitMs]. Se acaba sola, porque navegando el GPS va cada segundo y,
+ * con la app delante, la pantalla no se apaga. Con el coche o el otro vehículo conectado nunca (y vuelve
+ * a contar desde que se desconecta).
  *
  * Los tiempos, en ms del reloj SystemClock.elapsedRealtime.
  */

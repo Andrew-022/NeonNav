@@ -9,6 +9,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Otros vehículos (Ajustes): saber cuándo se conecta su dispositivo Bluetooth. Desde Android 12 es el
+         permiso de dispositivos cercanos, que se pide al añadir uno. Sin Bluetooth, la app va igual. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+
     <!-- Android Auto: plantillas de navegación y acceso a la superficie para dibujar el mapa -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
@@ -45,6 +51,24 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings" />
+
+        <!-- Añadir o cambiar un vehículo (Ajustes) -->
+        <activity
+            android:name=".VehicleActivity"
+            android:exported="false"
+            android:label="@string/vehicle_add"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Se conecta o se desconecta un Bluetooth. Exportado porque el aviso no lo manda el sistema en sí,
+             sino la app de Bluetooth de Android; las demás no pueden mandarlo. -->
+        <receiver
+            android:name=".nav.VehicleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".nav.NavigationService"

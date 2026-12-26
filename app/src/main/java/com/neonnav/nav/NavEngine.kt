@@ -17,6 +17,7 @@ import com.neonnav.model.LatLon
 import com.neonnav.model.ParkedCar
 import com.neonnav.model.Route
 import com.neonnav.net.ValhallaRouter
+import com.neonnav.places.PlaceKind
 import com.neonnav.radar.Radar
 import com.neonnav.radar.RadarWatch
 import com.neonnav.radar.Radars
@@ -27,12 +28,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -85,6 +89,9 @@ object NavEngine {
     /** Hasta qué antigüedad la última posición vale como "aquí se ha aparcado" (10 min: garajes sin cobertura). */
     private const val PARKED_MAX_AGE_NANOS = 600_000_000_000L
 
+    /** Sin el GPS puesto, la última posición solo dice dónde está el móvil si es de hace unos segundos. */
+    private const val JUST_NOW_NANOS = 15_000_000_000L
+
     private val DESTINATION_TYPES = setOf(4, 5, 6)
     private const val ROUNDABOUT_ENTER = 26
     private const val ROUNDABOUT_EXIT = 27
@@ -94,6 +101,10 @@ object NavEngine {
     lateinit var places: PlacesStore
         private set
     lateinit var missions: MissionsStore
+        private set
+
+    /** Los otros vehículos: la moto u otro coche (Ajustes, «Vehículos»). */
+    lateinit var vehicles: VehiclesStore
         private set
     private lateinit var voice: Voice
     private lateinit var locationSource: LocationSource
@@ -135,6 +146,18 @@ object NavEngine {
 
     /** NeonNav está abierto en la pantalla del coche (mientras tanto el coche aparcado no se pinta: vas en él). */
     val inCar: StateFlow<Boolean> = _inCar.asStateFlow()
+
+    /**
+     * Los vehículos aparcados que se enseñan, el coche de Android Auto primero. El que llevas ahora mismo
+     * no sale: vas en él.
+     */
+    val parkedVehicles: Flow<List<ParkedVehicle>>
+        get() = combine(places.parkedCar, vehicles.all, inCar) { _, _, _ -> parkedNow() }.distinctUntilChanged()
+
+    private val _rawFixes = MutableSharedFlow<Location>(extraBufferCapacity = 8)
+
+    /** Las posiciones tal y como llegan (sin pegarlas a la ruta), para apuntar dónde queda un vehículo. */
+    internal val rawFixes: SharedFlow<Location> = _rawFixes.asSharedFlow()
 
     private val _radars = MutableStateFlow<List<Radar>>(emptyList())
 
@@ -191,8 +214,11 @@ object NavEngine {
         prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
         AppSettings.init(app)
         places = PlacesStore(app)
+        vehicles = VehiclesStore(app)
+        VehicleTracker.init(app)
         missions = MissionsStore(app)
         voice = Voice(app)
+        lastRaw = null
         locationSource = LocationSource(app) { onRawLocation(it) }
         _themeChoice.value = prefs.getString("theme", "gta6") ?: "gta6"
         refreshTheme()
@@ -314,6 +340,12 @@ object NavEngine {
 
     fun onPermissionsChanged() = refreshLocationUpdates()
 
+    /** NeonNav está en pantalla (AppVisibility). */
+    internal fun onAppVisible() {
+        voice.prepare()
+        VehicleTracker.onAppVisible()
+    }
+
     private fun refreshLocationUpdates() {
         val needed = locationClients.isNotEmpty() || _state.value is State.Navigating
         if (needed && hasLocationPermission()) locationSource.start() else if (!needed) locationSource.stop()
@@ -354,6 +386,7 @@ object NavEngine {
             }
         }
         lastRaw = loc
+        _rawFixes.tryEmit(loc)
         lastSpeed = speed
         val accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 20.0
         val st = _state.value
@@ -384,6 +417,7 @@ object NavEngine {
      * desconecte (aunque en el coche se vea otra app), para saber dónde se queda aparcado.
      */
     fun carConnected() {
+        voice.prepare()
         if (carSessions++ == 0) tripStartNanos = SystemClock.elapsedRealtimeNanos()
         _inCar.value = true
         acquireLocation("car")
@@ -417,6 +451,38 @@ object NavEngine {
             else -> previous
         }
     }
+
+    // ---------------------------------------------------------------- Los vehículos aparcados
+
+    /** Los de [parkedVehicles], ahora. */
+    fun parkedNow(): List<ParkedVehicle> {
+        val car = places.parkedCar.value.takeUnless { _inCar.value }
+        return listOfNotNull(car?.let { ParkedVehicle(ParkedVehicle.CAR, PlaceKind.CAR, PlacesStore.CAR_NAME, it) }) +
+            vehicles.all.value.mapNotNull { ParkedVehicle.of(it) }
+    }
+
+    /** El vehículo aparcado al que lleva [d], si es uno de ellos. */
+    fun parkedAt(d: Destination): ParkedVehicle? = parkedNow().firstOrNull { it.name == d.name && it.destination().sameSpot(d) }
+
+    /** Olvida dónde está aparcado, hasta la próxima vez que te bajes de él. */
+    fun forgetParked(p: ParkedVehicle) {
+        if (p.key == ParkedVehicle.CAR) places.setParkedCar(null) else vehicles.update(p.key) { it.copy(parked = null) }
+    }
+
+    /**
+     * La última posición, si dice dónde está el móvil ahora: la de hace unos segundos o, con el GPS puesto
+     * desde antes, también la de hace unos minutos (en un garaje se pierde la señal).
+     */
+    internal fun knownFix(): Location? {
+        val fix = lastRaw ?: return null
+        val tracked = locationSource.running && fix.elapsedRealtimeNanos >= locationSource.startedNanos
+        val age = SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos
+        return fix.takeIf { age in 0..(if (tracked) PARKED_MAX_AGE_NANOS else JUST_NOW_NANOS) }
+    }
+
+    /** Si ahora se puede leer la ubicación: Android no deja con la app cerrada del todo. */
+    internal fun canLocate(): Boolean =
+        hasLocationPermission() && (locationSource.running || NavigationService.running || AppVisibility.visible)
 
     // ---------------------------------------------------------------- Rutas
 
@@ -472,8 +538,8 @@ object NavEngine {
     }
 
     /**
-     * Mira de vez en cuando si la ruta se ha quedado puesta sin querer (20 minutos sin moverte y sin el
-     * coche conectado: ForgottenRoute) y, si es así, la acaba y lo dice.
+     * Mira de vez en cuando si la ruta se ha quedado puesta sin querer (20 minutos sin moverte y sin ir en
+     * el coche ni en otro vehículo: ForgottenRoute) y, si es así, la acaba y lo dice.
      */
     private fun watchForgotten() {
         forgottenJob?.cancel()
@@ -482,7 +548,7 @@ object NavEngine {
             while (_state.value is State.Navigating) {
                 delay(forgottenCheckMs)
                 if (_state.value !is State.Navigating) break
-                if (forgotten.isForgotten(SystemClock.elapsedRealtime(), _inCar.value)) {
+                if (forgotten.isForgotten(SystemClock.elapsedRealtime(), _inCar.value || vehicles.riding)) {
                     // (stopNavigation cancela esta tarea, pero lo que queda no espera: se dice igual.)
                     stopNavigation()
                     say(forgotten.farewell())
@@ -513,7 +579,7 @@ object NavEngine {
 
     private fun endNavigationSideEffects() {
         forgottenJob?.cancel()
-        NavigationService.stop(app)
+        // (NavigationService se para solo: puede que siga haciendo falta, si vas en otro vehículo.)
         refreshLocationUpdates()
     }
 

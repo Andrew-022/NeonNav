@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un dispositivo Bluetooth emparejado, para elegirlo -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="60dp"
+    android:orientation="horizontal"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <!-- Se toca la fila entera -->
+    <RadioButton
+        android:id="@+id/radio"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-6dp"
+        android:layout_marginEnd="8dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout style="@style/SettingsTexts">
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/SettingsTitle" />
+
+        <TextView
+            android:id="@+id/detail"
+            style="@style/SettingsSummary"
+            android:layout_marginTop="1dp" />
+    </LinearLayout>
+</LinearLayout>

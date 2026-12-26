@@ -4,14 +4,12 @@ import android.content.Context
 import com.neonnav.model.Destination
 import com.neonnav.model.LatLon
 import com.neonnav.model.ParkedCar
-import com.neonnav.util.Format
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.abs
 
 /**
  * Casa, coche aparcado, favoritos (las misiones secundarias del panel Misiones) y destinos
@@ -217,14 +215,6 @@ class PlacesStore(context: Context) {
 
     // ---------------------------------------------------------------- Coche aparcado
 
-    /** El coche aparcado como destino: "Tu coche", "Aparcado hoy a las 18:42". */
-    fun parkedCarDestination(now: Long = System.currentTimeMillis()): Destination? = _parkedCar.value?.let {
-        Destination(CAR_NAME, "Aparcado " + Format.dayAndTime(it.savedAt, now), it.lat, it.lon)
-    }
-
-    fun isParkedCar(d: Destination): Boolean =
-        _parkedCar.value?.let { abs(it.lat - d.lat) < 1e-5 && abs(it.lon - d.lon) < 1e-5 } == true
-
     /**
      * Guarda dónde está el coche (o lo olvida, con null). Se escribe en el momento ([commit]):
      * al desconectar el coche la app puede cerrarse enseguida.
@@ -269,6 +259,9 @@ class PlacesStore(context: Context) {
 
     companion object {
         const val HOME_NAME = "Casa"
+
+        /** La clave de la casa entre los sitios propios del mapa (la de un vehículo es ParkedVehicle.key). */
+        const val HOME_SPOT = "home"
         const val CAR_NAME = "Tu coche"
         private const val KEY_RECENTS = "recents"
         private const val KEY_FAVORITES = "favorites"

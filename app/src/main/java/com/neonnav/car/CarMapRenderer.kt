@@ -92,10 +92,13 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
             launch { NavEngine.themeId.collect { controller?.applyTheme(NavEngine.currentTheme()) } }
             launch { NavEngine.missions.missions.collect { controller?.setMissions(it) } }
             launch { NavEngine.places.favoritesFlow.collect { controller?.setSideMissions(it) } }
-            // En el coche solo la casa: el coche aparcado no se pinta mientras vas en él.
-            launch { NavEngine.places.home.collect { controller?.setSavedSpots(it, null) } }
+            // La casa y los otros vehículos aparcados (el coche no: vas en él).
+            launch {
+                combine(NavEngine.places.home, NavEngine.parkedVehicles) { home, parked -> home to parked }
+                    .collect { (home, parked) -> controller?.setSavedSpots(home, parked) }
+            }
             launch { AppSettings.northBadge.on.collect { controller?.setNorthEnabled(it) } }
-            // La nieve y la escarcha de Navidad: en el coche solo nieva parado; la escarcha de los bordes se queda.
+            // La nieve y la escarcha de Navidad, también mientras conduces.
             launch { AppSettings.christmasSnow.on.collect { controller?.setSnow(it) } }
             launch { AppSettings.christmasFrost.on.collect { controller?.setFrost(it) } }
             launch {
@@ -170,7 +173,7 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
                 val c = MapController(pres.context, map, mv, isCar = true)
                 controller = c
                 c.setMissions(NavEngine.missions.all())
-                c.setSavedSpots(NavEngine.places.home.value, null)
+                c.setSavedSpots(NavEngine.places.home.value, NavEngine.parkedNow())
                 c.setSideMissions(NavEngine.places.favoritesFlow.value)
                 c.setNorthEnabled(AppSettings.northBadge.value)
                 AppSettings.refreshSeason()

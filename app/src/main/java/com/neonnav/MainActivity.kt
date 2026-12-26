@@ -66,7 +66,6 @@ import com.neonnav.missions.MissionsUi
 import com.neonnav.model.Bounds
 import com.neonnav.model.Destination
 import com.neonnav.model.LatLon
-import com.neonnav.model.ParkedCar
 import com.neonnav.nav.AppSettings
 import com.neonnav.nav.ManeuverIcons
 import com.neonnav.nav.NavEngine
@@ -281,7 +280,7 @@ class MainActivity : AppCompatActivity() {
             b.btnRecenter.alpha = if (controller.following) 0.6f else 1f
             controller.applyTheme(NavEngine.currentTheme())
             controller.setMissions(NavEngine.missions.all())
-            controller.setSavedSpots(NavEngine.places.home.value, visibleCar())
+            controller.setSavedSpots(NavEngine.places.home.value, NavEngine.parkedNow())
             controller.setSideMissions(NavEngine.places.favoritesFlow.value)
             controller.setNorthEnabled(AppSettings.northBadge.value)
             controller.setSnow(AppSettings.christmasSnow.value)
@@ -365,11 +364,9 @@ class MainActivity : AppCompatActivity() {
                 launch { AppSettings.christmasSnow.on.collect { mapController?.setSnow(it) } }
                 launch { AppSettings.christmasFrost.on.collect { mapController?.setFrost(it) } }
                 launch {
-                    // La casa y el coche aparcado (este no, mientras NeonNav está abierto en el coche: vas en él).
-                    combine(NavEngine.places.home, NavEngine.places.parkedCar, NavEngine.inCar) { home, car, inCar ->
-                        home to car.takeUnless { inCar }
-                    }.collect { (home, car) ->
-                        mapController?.setSavedSpots(home, car)
+                    // La casa y los vehículos aparcados (menos el que llevas ahora).
+                    combine(NavEngine.places.home, NavEngine.parkedVehicles) { home, parked -> home to parked }.collect { (home, parked) ->
+                        mapController?.setSavedSpots(home, parked)
                         rebindPanel()
                     }
                 }
@@ -592,14 +589,14 @@ class MainActivity : AppCompatActivity() {
     private suspend fun findArea(query: String, near: LatLon?): Area? =
         pickArea(query, suggestions(query, near, limit = 6), near)
 
-    /** Casa, coche aparcado, favoritos y recientes cuando el buscador está vacío. */
+    /** Casa, vehículos aparcados, favoritos y recientes cuando el buscador está vacío. */
     private fun showSaved() {
         if (choosingHome) {
             showMessage("Escribe la dirección de tu casa y elígela en la lista. También puedes mantener pulsado el mapa sobre ella y tocar la casa del panel.")
             return
         }
-        // Siete filas como mucho: la casa (o "Añadir casa"), el coche si lo hay, y favoritos y recientes.
-        val room = 7 - (if (visibleCar() != null) 2 else 1)
+        // Siete filas como mucho: la casa (o "Añadir casa"), los vehículos aparcados, y favoritos y recientes.
+        val room = (6 - NavEngine.parkedNow().size).coerceAtLeast(2)
         val favorites = NavEngine.places.favorites().take(min(4, room))
         val recents = NavEngine.places.recents().filterNot { r -> favorites.any { it.sameSpot(r) } }
         val rows = favorites.map { SearchRow(it, favorite = true) } + recents.take(room - favorites.size).map { SearchRow(it) }
@@ -656,7 +653,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(row.root)
     }
 
-    /** Arriba de la lista: la casa (o "Añadir casa") y el coche aparcado. */
+    /** Arriba de la lista: la casa (o "Añadir casa") y los vehículos aparcados. */
     private fun addSpotRows(container: ViewGroup) {
         val home = NavEngine.places.home.value
         if (home != null) {
@@ -664,8 +661,9 @@ class MainActivity : AppCompatActivity() {
         } else {
             addIconRow(container, R.drawable.ic_home_border, "Añadir casa", "Para verla en el mapa e ir con un toque") { startChoosingHome() }
         }
-        visibleCar()?.let { NavEngine.places.parkedCarDestination() }?.let { car ->
-            addIconRow(container, R.drawable.ic_car, car.name, car.address) { selectDestination(car) }
+        for (p in NavEngine.parkedNow()) {
+            val spot = p.destination()
+            addIconRow(container, if (p.kind == PlaceKind.MOTO) R.drawable.ic_moto else R.drawable.ic_car, spot.name, spot.address) { selectDestination(spot) }
         }
     }
 
@@ -749,18 +747,15 @@ class MainActivity : AppCompatActivity() {
         b.searchInput.setHint(R.string.search_hint)
     }
 
-    /** Tocar la casa o el coche en el mapa: la ruta hasta ahí. */
-    private fun goToSpot(kind: PlaceKind) {
-        val dest = when (kind) {
-            PlaceKind.HOME -> NavEngine.places.home.value
-            PlaceKind.CAR -> NavEngine.places.parkedCarDestination()
-            else -> null
+    /** Tocar la casa o un vehículo aparcado en el mapa (ver MapController.savedSpotAt): la ruta hasta ahí. */
+    private fun goToSpot(key: String) {
+        val dest = if (key == PlacesStore.HOME_SPOT) {
+            NavEngine.places.home.value
+        } else {
+            NavEngine.parkedNow().firstOrNull { it.key == key }?.destination()
         } ?: return
         selectDestination(dest)
     }
-
-    /** El coche aparcado que se pinta: ninguno mientras NeonNav está abierto en el coche. */
-    private fun visibleCar(): ParkedCar? = NavEngine.places.parkedCar.value.takeUnless { NavEngine.inCar.value }
 
     /** Mantener pulsado el mapa: ruta hasta ese punto. */
     private fun onMapLongPress(latLng: LatLng) {
@@ -1723,15 +1718,18 @@ class MainActivity : AppCompatActivity() {
         b.btnMission.setOnClickListener { currentDestination()?.let { missionsUi.onFlagPressed(it) } }
         b.btnHome.setOnClickListener { currentDestination()?.let { onHomePressed(it) } }
         b.btnForgetCar.setOnClickListener {
+            val parked = currentDestination()?.let { NavEngine.parkedAt(it) } ?: return@setOnClickListener
+            val vehicle = NavEngine.vehicles.get(parked.key)
             confirm(
-                title = "¿Olvidar dónde está el coche?",
-                message = "Se quitará del mapa hasta la próxima vez que se desconecte Android Auto.",
+                title = "¿Olvidar dónde está ${vehicle?.inSentence ?: "el coche"}?",
+                message = "Se quitará del mapa hasta la próxima vez que " +
+                    if (vehicle == null) "se desconecte Android Auto." else "se desconecte «${vehicle.device}».",
                 action = "Olvidar",
                 destructive = true,
             ) {
-                NavEngine.places.setParkedCar(null)
+                NavEngine.forgetParked(parked)
                 if (NavEngine.state.value is NavEngine.State.Preview) NavEngine.cancelPreview()
-                toast("Coche olvidado")
+                toast(if (parked.kind == PlaceKind.MOTO) "Olvidada" else "Olvidado")
             }
         }
     }
@@ -1850,7 +1848,7 @@ class MainActivity : AppCompatActivity() {
         updateSpotButtons()
     }
 
-    /** Vuelve a pintar el panel de la ruta (si su destino cambia de misión, casa o coche). */
+    /** Vuelve a pintar el panel de la ruta (si su destino cambia de misión, casa o vehículo aparcado). */
     private fun rebindPanel() {
         when (val st = NavEngine.state.value) {
             is NavEngine.State.Preview -> bindPreviewPanel(st)
@@ -1860,8 +1858,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Los botones del panel según el destino: la casa (rellena si es tu casa) y, si es el coche
-     * aparcado, solo la papelera para olvidarlo (sin estrella ni bandera).
+     * Los botones del panel según el destino: la casa (rellena si es tu casa) y, si es un vehículo
+     * aparcado, solo la papelera para olvidar dónde está (sin estrella ni bandera).
      */
     private fun updateSpotButtons() {
         val dest = when (val st = NavEngine.state.value) {
@@ -1870,11 +1868,11 @@ class MainActivity : AppCompatActivity() {
             else -> null
         }
         val places = NavEngine.places
-        val car = dest != null && places.isParkedCar(dest)
-        b.btnForgetCar.isVisible = car
+        val parked = dest != null && NavEngine.parkedAt(dest) != null
+        b.btnForgetCar.isVisible = parked
         // Un resultado de Google no puede ser la casa: no se puede guardar (ver Destination.googlePlaceId).
-        b.btnHome.isVisible = dest != null && !car && dest.saveable
-        if (car) {
+        b.btnHome.isVisible = dest != null && !parked && dest.saveable
+        if (parked) {
             b.btnFavorite.isVisible = false
             b.btnMission.isVisible = false
         } else if (dest != null) {
