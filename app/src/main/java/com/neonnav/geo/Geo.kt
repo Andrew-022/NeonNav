@@ -39,6 +39,28 @@ object Geo {
         return (from + delta * t + 360.0) % 360.0
     }
 
+    /** Cuánto se dobla el camino en su punto [index], en grados (a la derecha, positivo), mirando [meters] a cada lado. */
+    fun bend(points: List<LatLon>, index: Int, meters: Double): Double {
+        if (index <= 0 || index >= points.size - 1) return 0.0
+        val turn = bearing(points[index], walk(points, index, meters, 1)) - bearing(walk(points, index, meters, -1), points[index])
+        return (turn + 540.0) % 360.0 - 180.0
+    }
+
+    /** El punto que está a [meters] del punto [index], yendo por el camino hacia delante ([step] = 1) o hacia atrás (-1). */
+    private fun walk(points: List<LatLon>, index: Int, meters: Double, step: Int): LatLon {
+        var left = meters
+        var i = index
+        while (i + step in points.indices) {
+            val a = points[i]
+            val b = points[i + step]
+            val d = distance(a, b)
+            if (d >= left) return LatLon(a.lat + (b.lat - a.lat) * left / d, a.lon + (b.lon - a.lon) * left / d)
+            left -= d
+            i += step
+        }
+        return points[i]
+    }
+
     data class Projection(val segment: Int, val t: Double, val point: LatLon, val distance: Double)
 
     /** Punto de la polilínea más cercano a [p], buscando solo entre los segmentos indicados. */
