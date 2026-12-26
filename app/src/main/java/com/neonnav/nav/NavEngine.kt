@@ -229,6 +229,21 @@ object NavEngine {
         _sound.value = savedSound()
         voice.muted = _sound.value == SoundMode.SILENT
         radarLoad?.cancel()
+        radarLoad = null
+    }
+
+    /**
+     * Lo que hace falta al tener NeonNav delante, en el móvil o en el coche, y no cuando Android la despierta
+     * un momento por un Bluetooth: la voz (en silencio, tampoco) y los radares.
+     */
+    private fun getReady() {
+        if (_sound.value != SoundMode.SILENT) voice.prepare()
+        loadRadars()
+    }
+
+    /** Lee la lista de radares, una sola vez (son más de dos mil: en segundo plano). */
+    private fun loadRadars() {
+        if (radarLoad != null) return
         radarLoad = scope.launch(Dispatchers.Default) {
             val list = Radars.load(app)
             radarWatch = RadarWatch(list)
@@ -236,9 +251,12 @@ object NavEngine {
         }
     }
 
-    /** Para las pruebas automáticas: espera a que estén leídos los radares. */
+    /** Para las pruebas automáticas: lee los radares y espera a que estén. */
     @VisibleForTesting
-    internal fun awaitRadars() = runBlocking { radarLoad?.join() }
+    internal fun awaitRadars() {
+        loadRadars()
+        runBlocking { radarLoad?.join() }
+    }
 
     /** Para las pruebas automáticas: recibe todo lo que se dice por voz. */
     @VisibleForTesting
@@ -321,6 +339,7 @@ object NavEngine {
     fun setSound(mode: SoundMode) {
         _sound.value = mode
         voice.muted = mode == SoundMode.SILENT
+        if (mode != SoundMode.SILENT) voice.prepare()
         // Si ahora se oye menos, lo que se estaba diciendo se corta.
         if (mode != SoundMode.ALL) voice.stop()
         prefs.edit().putString("sound", mode.name).remove("muted").apply()
@@ -369,7 +388,7 @@ object NavEngine {
 
     /** NeonNav está en pantalla (AppVisibility). */
     internal fun onAppVisible() {
-        voice.prepare()
+        getReady()
         VehicleTracker.onAppVisible()
     }
 
@@ -453,7 +472,7 @@ object NavEngine {
      * desconecte (aunque en el coche se vea otra app), para saber dónde se queda aparcado.
      */
     fun carConnected() {
-        voice.prepare()
+        getReady()
         if (carSessions++ == 0) tripStartNanos = SystemClock.elapsedRealtimeNanos()
         _inCar.value = true
         acquireLocation("car")
@@ -502,7 +521,7 @@ object NavEngine {
 
     /** Olvida dónde está aparcado, hasta la próxima vez que te bajes de él. */
     fun forgetParked(p: ParkedVehicle) {
-        if (p.key == ParkedVehicle.CAR) places.setParkedCar(null) else vehicles.update(p.key) { it.copy(parked = null) }
+        if (p.key == ParkedVehicle.CAR) places.setParkedCar(null) else vehicles.update(p.key) { it.copy(parked = null, maybeMoved = false) }
     }
 
     /**

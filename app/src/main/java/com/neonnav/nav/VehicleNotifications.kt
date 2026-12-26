@@ -55,16 +55,14 @@ object VehicleNotifications {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setContentIntent(here)
                 .addAction(0, "Está aquí", here)
-                .setOnlyAlertOnce(true)
                 .setTimeoutAfter(ASK_TIMEOUT_MS),
         )
     }
 
     /** Ya está apuntada: al tocarlo se abre el mapa. */
     fun parked(context: Context, v: Vehicle) {
-        val spot = v.parked ?: return
+        val line = ParkedVehicle.of(v)?.line() ?: return
         val see = if (v.kind == Vehicle.Kind.MOTO) "verla" else "verlo"
-        val line = ParkedVehicle.parkedLine(ParkedVehicle.placeKind(v.kind), spot)
         post(
             context, v,
             builder(context, v, QUIET_CHANNEL, v.displayName, line, "$line. Toca para $see en el mapa.")

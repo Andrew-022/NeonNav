@@ -324,11 +324,11 @@ class VehicleActivity : AppCompatActivity() {
         val v = original?.let { NavEngine.vehicles.get(it.id) } ?: return
         val moto = v.kind == Vehicle.Kind.MOTO
         val searching = v.id in VehicleTracker.locating.value
-        val spot = v.parked
+        val parked = ParkedVehicle.of(v)
         b.where.text = when {
             searching -> "Buscando tu posición…"
             v.ride != null -> if (moto) "Vas en ella ahora" else "Vas en él ahora"
-            spot != null -> ParkedVehicle.parkedLine(ParkedVehicle.placeKind(v.kind), spot)
+            parked != null -> parked.line()
             else -> "Todavía no se sabe"
         }
         b.btnHere.isVisible = v.ride == null

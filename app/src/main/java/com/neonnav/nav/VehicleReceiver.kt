@@ -7,21 +7,21 @@ import android.content.Intent
 import androidx.core.content.IntentCompat
 
 /**
- * Se conecta o se desconecta un dispositivo Bluetooth. Es de los pocos avisos que Android manda también
- * con la app cerrada; solo llegan con el permiso de dispositivos cercanos (se pide al añadir un vehículo).
+ * Se desconecta un dispositivo Bluetooth: es de los pocos avisos que Android manda también con la app cerrada,
+ * y para eso está en el manifiesto. Que se conecta, solo le llega con NeonNav en marcha (VehicleTracker).
+ * Hace falta el permiso de dispositivos cercanos, que se pide al añadir un vehículo.
  */
 class VehicleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Son avisos del sistema: otra app no puede mandarlos, y con cualquier otra acción no se hace nada.
-        val connected = when (intent.action) {
-            BluetoothDevice.ACTION_ACL_CONNECTED -> true
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> false
-            else -> return
-        }
         val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
-        // El enlace viene desde Android 13; antes no se distinguen y todo cuenta como el normal.
-        val le = intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO) == BluetoothDevice.TRANSPORT_LE
-        val link = if (le) VehicleTracker.LINK_LE else VehicleTracker.LINK_CLASSIC
-        if (connected) VehicleTracker.connected(device.address, link) else VehicleTracker.disconnected(device.address, link)
+        when (intent.action) {
+            BluetoothDevice.ACTION_ACL_CONNECTED -> VehicleTracker.connected(device.address)
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                // Cuál de sus enlaces ha sido: viene desde Android 13; antes no se sabe.
+                val link = intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO)
+                VehicleTracker.disconnected(device.address, audio = link == BluetoothDevice.TRANSPORT_BREDR)
+            }
+        }
     }
 }

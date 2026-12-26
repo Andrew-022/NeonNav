@@ -82,10 +82,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun whereIs(v: Vehicle): String {
         val moto = v.kind == Vehicle.Kind.MOTO
-        val spot = v.parked
+        val parked = ParkedVehicle.of(v)
         return when {
             v.ride != null -> if (moto) "vas en ella" else "vas en él"
-            spot != null -> Format.lowerFirst(ParkedVehicle.parkedLine(ParkedVehicle.placeKind(v.kind), spot))
+            parked != null -> Format.lowerFirst(parked.line())
             else -> "todavía no se sabe dónde está"
         }
     }

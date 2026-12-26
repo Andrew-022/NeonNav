@@ -26,6 +26,7 @@ import com.neonnav.nav.NavEngine
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import kotlin.math.max
@@ -144,6 +145,7 @@ class CarMapRenderer(private val carContext: CarContext, lifecycle: Lifecycle) :
             surfaceDpi = container.dpi
             Log.i(TAG, "Superficie ${container.width}x${container.height} a ${container.dpi} dpi")
 
+            MapLibre.getInstance(carContext)
             val pres = Presentation(carContext, display.display)
             val options = MapLibreMapOptions.createFromAttributes(pres.context)
                 .textureMode(true)

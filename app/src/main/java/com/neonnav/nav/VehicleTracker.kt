@@ -2,9 +2,13 @@ package com.neonnav.nav
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.location.Location
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.neonnav.model.ParkedCar
 import com.neonnav.model.Vehicle
 import kotlinx.coroutines.CoroutineScope
@@ -19,8 +23,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Subirse y bajarse de los otros vehículos: se conecta o se desconecta su dispositivo Bluetooth
- * (VehicleReceiver). Al bajarte se apunta dónde está el móvil, que es donde queda aparcado.
+ * Bajarse de los otros vehículos: se desconecta su dispositivo Bluetooth, y donde está el móvil en ese
+ * momento es donde queda aparcado.
+ *
+ * Android avisa de que se desconecta también con NeonNav cerrado, y para eso lo despierta un momento
+ * (VehicleReceiver). De que se conecta no hace falta enterarse, y despertarlo gasta: solo se mira con NeonNav
+ * abierto, para saber que vas en él ([onAppVisible]). No se busca ni se pregunta nada cada cierto tiempo.
  *
  * Con la app cerrada Android no deja leer la ubicación: haría falta el permiso de ubicación «todo el
  * tiempo», que Google Play solo admite con una declaración aparte y su revisión. Por eso:
@@ -33,16 +41,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object VehicleTracker {
 
-    // Un casco puede tener dos enlaces Bluetooth a la vez: el normal (el audio) y el de bajo consumo (la
-    // app del fabricante). Te has bajado cuando no queda ninguno.
-    const val LINK_CLASSIC = 1
-    const val LINK_LE = 2
-
-    /** Está conectado, pero no se sabe por cuál: te has bajado en cuanto se desconecte uno. */
-    private const val LINK_UNKNOWN = 0
-
-    /** Tras un viaje más corto que esto, si no se sabe dónde ha quedado, vale donde estaba: el casco se encendió sin más. */
-    internal const val SHORT_RIDE_MS = 2 * 60_000L
+    /** Los dos enlaces de un mismo dispositivo se cortan con pocos segundos de diferencia: es la misma parada. */
+    private const val SAME_STOP_MS = 30_000L
 
     /** Cuánto se busca la posición al bajarte. */
     private const val LOCATE_MS = 25_000L
@@ -58,6 +58,12 @@ object VehicleTracker {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val jobs = mutableMapOf<String, Job>()
 
+    /** Cuándo te bajaste de cada uno (reloj elapsedRealtime), desde que NeonNav está en marcha. */
+    private val lastStop = mutableMapOf<String, Long>()
+
+    /** Si está puesto el aviso de las conexiones ([listen]). */
+    private var listening = false
+
     private val _locating = MutableStateFlow<Set<String>>(emptySet())
 
     /** Los vehículos de los que se está buscando ahora mismo dónde han quedado. */
@@ -69,30 +75,37 @@ object VehicleTracker {
         app = context.applicationContext
         jobs.values.forEach { it.cancel() }
         jobs.clear()
+        lastStop.clear()
+        listening = false
         _locating.value = emptySet()
     }
 
-    /** Se ha conectado el Bluetooth de [address]: si es de un vehículo, te has subido. */
-    fun connected(address: String, link: Int) {
+    /** Se ha conectado el Bluetooth de [address], con NeonNav en marcha: si es de un vehículo, te has subido. */
+    fun connected(address: String) {
         val v = vehicles.byAddress(address) ?: return
-        gotOn(v, link)
+        // A una app parada en segundo plano, Android le guarda los avisos: puede ser uno viejo.
+        if (v.ride != null || isConnected(address) == false) return
+        gotOn(v)
         if (AppVisibility.visible) stayForTheRide()
     }
 
-    private fun gotOn(v: Vehicle, link: Int) {
+    private fun gotOn(v: Vehicle) {
         forget(v.id)
-        vehicles.startRide(v.id, link)
+        vehicles.startRide(v.id)
     }
 
-    /** Se ha desconectado: te has bajado, y ahí se queda aparcado. */
-    fun disconnected(address: String, link: Int) {
+    /**
+     * Se ha desconectado: te has bajado, y ahí se queda aparcado. Un casco puede tener dos enlaces a la vez, el
+     * normal (el [audio]) y el de bajo consumo (la app del fabricante): si se corta el segundo y sigue el
+     * primero, todavía vas en ella.
+     */
+    fun disconnected(address: String, audio: Boolean) {
         val v = vehicles.byAddress(address) ?: return
-        val ride = v.ride
-        val left = (ride?.links ?: 0) and link.inv()
-        if (ride != null && left != 0) {
-            vehicles.update(v.id) { it.copy(ride = ride.copy(links = left)) }
-            return
-        }
+        if (!audio && isConnected(address) == true) return
+        val now = SystemClock.elapsedRealtime()
+        // Ya te habías bajado: es el otro enlace, que tarda un poco más en cortarse.
+        if (v.ride == null && lastStop[v.id]?.let { now - it < SAME_STOP_MS } == true) return
+        lastStop[v.id] = now
         gotOff(v)
     }
 
@@ -104,16 +117,15 @@ object VehicleTracker {
     fun bluetoothOff() = vehicles.all.value.filter { it.ride != null }.forEach { gotOff(it) }
 
     private fun gotOff(v: Vehicle) {
-        val ride = v.ride
         // Si la última posición es buena y de ahora mismo, ahí. Si no, se busca otra y esa queda por si no llega.
         val known = knownFix()
         if (known != null && (good(known) || !NavEngine.canLocate())) {
             park(v.id, known)
             return
         }
-        // Mientras no se sepa dónde ha quedado, nada; salvo si el viaje no ha dado para moverlo.
-        val short = ride != null && SystemClock.elapsedRealtime() - ride.since < SHORT_RIDE_MS
-        vehicles.update(v.id) { it.copy(ride = null, parked = it.parked.takeIf { short }) }
+        // Mientras no se sepa dónde ha quedado, vale lo último que se supo, diciendo que puede no estar ahí:
+        // también se apaga y se enciende un casco en casa, con la moto en su sitio.
+        vehicles.update(v.id) { it.copy(ride = null, maybeMoved = true) }
         if (NavEngine.canLocate()) {
             locate(v.id, known) { VehicleNotifications.ask(app, v) }
         } else {
@@ -123,8 +135,27 @@ object VehicleTracker {
 
     /** NeonNav está en pantalla. */
     fun onAppVisible() {
+        wakeOnlyIfNeeded()
+        listen()
         catchUp()
         stayForTheRide()
+    }
+
+    /** Con la app cerrada, Android solo la despierta por un Bluetooth si hay algún vehículo que apuntar. */
+    private fun wakeOnlyIfNeeded() {
+        val receiver = ComponentName(app, VehicleReceiver::class.java)
+        // (En el manifiesto está apagado.)
+        val state = if (vehicles.all.value.isEmpty()) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val pm = app.packageManager
+        if (pm.getComponentEnabledSetting(receiver) != state) pm.setComponentEnabledSetting(receiver, state, PackageManager.DONT_KILL_APP)
+    }
+
+    /** Mientras NeonNav siga en marcha, también se entera de que te subes: por ejemplo, si te pones el casco después de abrirlo. */
+    private fun listen() {
+        if (listening || vehicles.all.value.isEmpty()) return
+        listening = true
+        // «Exported»: el aviso no lo manda el sistema en sí, sino la app de Bluetooth de Android.
+        ContextCompat.registerReceiver(app, VehicleReceiver(), IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED), ContextCompat.RECEIVER_EXPORTED)
     }
 
     /**
@@ -136,15 +167,15 @@ object VehicleTracker {
     }
 
     /**
-     * Mira cómo está cada uno de verdad, por si un aviso no ha llegado: Android no los manda a una app
-     * forzada a cerrar, y al añadir un vehículo su dispositivo puede estar ya conectado.
+     * Mira cómo está cada uno de verdad: con NeonNav cerrado no se sabe que te has subido, y si Android lo
+     * había forzado a cerrar, tampoco que te has bajado.
      */
     private fun catchUp() {
         for (v in vehicles.all.value) {
             val connected = isConnected(v.address) ?: continue
-            if (connected && v.ride == null) gotOn(v, LINK_UNKNOWN)
-            // Te bajaste sin que se supiera: a saber dónde, y donde estaba antes de ese viaje ya no vale.
-            if (!connected && v.ride != null) vehicles.update(v.id) { it.copy(ride = null, parked = null) }
+            if (connected && v.ride == null) gotOn(v)
+            // Te bajaste sin que se supiera: a saber dónde.
+            if (!connected && v.ride != null) vehicles.update(v.id) { it.copy(ride = null, maybeMoved = true) }
         }
     }
 
@@ -174,7 +205,9 @@ object VehicleTracker {
     }
 
     private fun park(id: String, at: Location) {
-        vehicles.update(id) { it.copy(ride = null, parked = ParkedCar(at.latitude, at.longitude, System.currentTimeMillis())) }
+        vehicles.update(id) {
+            it.copy(ride = null, parked = ParkedCar(at.latitude, at.longitude, System.currentTimeMillis()), maybeMoved = false)
+        }
         val v = vehicles.get(id) ?: return
         // En pantalla ya se ve en el mapa: el aviso, solo con la app cerrada.
         if (AppVisibility.visible) VehicleNotifications.cancel(app, id) else VehicleNotifications.parked(app, v)

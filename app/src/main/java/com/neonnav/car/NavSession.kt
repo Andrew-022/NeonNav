@@ -7,6 +7,7 @@ import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.neonnav.App
 import com.neonnav.nav.NavEngine
 import com.neonnav.util.GeoUri
 
@@ -22,6 +23,7 @@ class NavSession : Session() {
     }
 
     override fun onCreateScreen(intent: Intent): Screen {
+        App.refreshGoogleFavorites(carContext)
         val renderer = CarMapRenderer(carContext, lifecycle)
         CarNavigationBridge(carContext, lifecycle)
         RadarCarAlerts(carContext, lifecycle)

@@ -166,6 +166,18 @@ class SoundTest {
         assertEquals(1, tts.spokenTextList.size)
     }
 
+    /** No arranca hasta que se vaya a oír algo: ni al despertarla Android por un Bluetooth ni en silencio. */
+    @Test
+    fun theVoiceEngineOnlyStartsWhenItIsNeeded() {
+        NavEngine.init(app)
+        assertNull(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        NavEngine.setSound(SoundMode.SILENT)
+        NavEngine.onAppVisible()
+        assertNull(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        NavEngine.setSound(SoundMode.RADARS)
+        assertNotNull(ShadowTextToSpeech.getLastTextToSpeechInstance())
+    }
+
     @Test
     fun silenceCutsWhatIsSounding() {
         val (voice, tts) = voice()

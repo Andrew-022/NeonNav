@@ -30,6 +30,7 @@ import com.neonnav.nav.NavEngine
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import java.io.File
@@ -92,6 +93,7 @@ class CarSurfaceSimActivity : ComponentActivity() {
         val vd = getSystemService(DisplayManager::class.java)
             .createVirtualDisplay("NeonNavCarSim", w, h, dpi, r.surface, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
         display = vd
+        MapLibre.getInstance(this)
         val pres = Presentation(this, vd.display)
         val options = MapLibreMapOptions.createFromAttributes(pres.context)
             .textureMode(true).compassEnabled(false).logoEnabled(false).attributionEnabled(false)
