@@ -116,6 +116,7 @@ class CarSurfaceSimActivity : ComponentActivity() {
             val c = MapController(pres.context, map, mv, isCar = true)
             controller = c
             c.setMissions(NavEngine.missions.all())
+            c.setSavedSpots(NavEngine.places.home.value, NavEngine.parkedNow())
             c.setNorthEnabled(AppSettings.northBadge.value)
             c.setSnow(AppSettings.christmasSnow.value)
             c.setFrost(AppSettings.christmasFrost.value)
@@ -126,6 +127,8 @@ class CarSurfaceSimActivity : ComponentActivity() {
         }
         lifecycleScope.launch { NavEngine.state.collect { controller?.render(it) } }
         lifecycleScope.launch { NavEngine.location.filterNotNull().collect { controller?.onLocation(it) } }
+        lifecycleScope.launch { NavEngine.radarList.collect { controller?.showRadars() } }
+        lifecycleScope.launch { NavEngine.parkedVehicles.collect { controller?.setSavedSpots(NavEngine.places.home.value, it) } }
         lifecycleScope.launch { NavEngine.themeId.collect { controller?.applyTheme(NavEngine.currentTheme()) } }
         lifecycleScope.launch { AppSettings.northBadge.on.collect { controller?.setNorthEnabled(it) } }
         lifecycleScope.launch { AppSettings.christmasSnow.on.collect { controller?.setSnow(it) } }

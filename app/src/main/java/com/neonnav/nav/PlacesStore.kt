@@ -37,7 +37,8 @@ class PlacesStore(context: Context) {
         _favorites.value = favoritePlaces()
     }
 
-    fun recents(): List<Destination> = read(KEY_RECENTS)
+    /** Los últimos destinos. (Hasta la 1.0.41 también se apuntaba el coche aparcado: esos ya no salen.) */
+    fun recents(): List<Destination> = read(KEY_RECENTS).filterNot { it.name == CAR_NAME && it.address.startsWith("Aparcado ") }
 
     fun addRecent(d: Destination) {
         // Los resultados de Google no se guardan (ver Destination.googlePlaceId).

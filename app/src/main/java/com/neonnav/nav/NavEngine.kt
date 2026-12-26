@@ -525,8 +525,9 @@ object NavEngine {
         val st = _state.value as? State.Preview ?: return
         val route = st.route ?: return
         arrivalJob?.cancel()
-        // Las misiones ya tienen su propio apartado: no se repiten en "recientes".
-        if (missions.at(st.destination) == null) places.addRecent(st.destination)
+        // Las misiones y los vehículos aparcados ya tienen su propio apartado: no se repiten en
+        // "recientes" (y el sitio de un vehículo, además, deja de valer la próxima vez que se aparca).
+        if (missions.at(st.destination) == null && parkedAt(st.destination) == null) places.addRecent(st.destination)
         resetTracking()
         lastRerouteAt = 0L
         _state.value = State.Navigating(st.destination, route, computeProgress(route, 0.0, 0), rerouting = false)

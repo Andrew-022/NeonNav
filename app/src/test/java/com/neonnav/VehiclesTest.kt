@@ -368,6 +368,31 @@ class VehiclesTest {
         NavEngine.stopNavigation()
     }
 
+    /** Su sitio cambia cada vez que se aparca: en "recientes" se quedaría uno viejo, con un "hoy" que ya no lo es. */
+    @Test
+    fun goingToAParkedVehicleDoesNotLeaveItInRecents() {
+        fun goTo(d: Destination): List<String> {
+            NavEngine.setStateForTest(NavEngine.State.Preview(d, navigatingTo(d).route, loading = false, error = null))
+            NavEngine.startNavigation()
+            NavEngine.stopNavigation()
+            return NavEngine.places.recents().map { it.name }
+        }
+        val feria = Destination("Plaza de la Feria", "Las Palmas de Gran Canaria", square.lat, square.lon)
+        assertEquals(listOf("Plaza de la Feria"), goTo(feria))
+        val spot = ParkedCar(park.lat, park.lon, System.currentTimeMillis())
+        NavEngine.vehicles.update(moto().id) { it.copy(parked = spot) }
+        NavEngine.places.setParkedCar(spot.copy(lat = 28.15))
+        val parked = NavEngine.parkedNow()
+        assertEquals(listOf("Tu coche", "Tu moto"), parked.map { it.name })
+        parked.forEach { assertEquals(listOf("Plaza de la Feria"), goTo(it.destination())) }
+        // El coche que dejó apuntado una versión anterior tampoco sale; un sitio que se llame igual, sí.
+        NavEngine.places.addRecent(parked.first().destination())
+        assertEquals(listOf("Plaza de la Feria"), NavEngine.places.recents().map { it.name })
+        NavEngine.places.addRecent(feria.copy(name = "Tu coche", lat = 28.12))
+        assertEquals(listOf("Tu coche", "Plaza de la Feria"), NavEngine.places.recents().map { it.name })
+        NavEngine.places.setParkedCar(null)
+    }
+
     @Test
     fun onOpeningTheAppAMissedNoticeIsPutRight() {
         val id = moto().id

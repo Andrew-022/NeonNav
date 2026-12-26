@@ -30,6 +30,8 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
 - **Misiones secundarias**: tus sitios favoritos, con una estrella en el mapa.
 - **Tu casa y tu coche aparcado**: al desconectar Android Auto, NeonNav apunta dónde has dejado el
   coche.
+- **Tu moto u otro coche**: elige su dispositivo Bluetooth (el casco, el manos libres…). Al
+  conectarse, te has subido; al desconectarse, queda aparcado en el mapa, con su icono.
 - **Radares**: los radares fijos y de tramo de toda España en el mapa, con aviso por voz al
   acercarte en el sentido que vigilan, y tu velocidad media en los tramos.
 - **Android Auto**: el mismo mapa, las búsquedas y las misiones en la pantalla del coche. Con el
@@ -40,12 +42,13 @@ automático**, el mapa pasa solo a GTA VI Noche al ponerse el sol, y vuelve a GT
   mapa: al arrastrarlo, girarlo o acercarlo, o al avanzar con el coche, se mueven con él (los más
   cercanos, algo más), como si nevara sobre la ciudad; la escarcha se queda quieta, como en un cristal.
 - **Ajustes**: la N, la nieve, la escarcha, esas barras y apuntar dónde aparcas se pueden quitar
-  (todo viene activado, salvo la nieve y la escarcha fuera de Navidad).
+  (todo viene activado, salvo la nieve y la escarcha fuera de Navidad). Ahí se añaden también los
+  otros vehículos.
 - **Fichas de Google** (opcional): con una clave de Google propia, la ficha de cada sitio trae
   fotos, valoración y reseñas, y en el móvil la lista de resultados de las búsquedas es la de
   Google.
-- **Sin cuentas ni servidores propios**: favoritos, misiones, tu casa y tu coche se guardan solo
-  en el móvil.
+- **Sin cuentas ni servidores propios**: favoritos, misiones, tu casa y tus vehículos se guardan
+  solo en el móvil.
 
 ## Capturas
 
