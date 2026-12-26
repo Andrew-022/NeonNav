@@ -94,6 +94,19 @@ object NavEngine {
     /** Sin el GPS puesto, la última posición solo dice dónde está el móvil si es de hace unos segundos. */
     private const val JUST_NOW_NANOS = 5_000_000_000L
 
+    /**
+     * Guiando, una posición que puede fallar más de estos metros no vale: es de las antenas o de las wifis, lo
+     * que da el móvil cuando se queda sin GPS (en un túnel, o por el ahorro de batería: ver [BatterySaver]).
+     */
+    private const val GUIDE_ACCURACY_M = 50f
+
+    /** Cuando pasa este tiempo (ms) sin ninguna buena, se da el GPS por perdido. */
+    private const val GPS_LOST_MS = 15_000L
+    private const val GPS_CHECK_MS = 5_000L
+
+    private const val NO_GPS_SPEECH =
+        "Sin GPS: el ahorro de batería lo apaga con la pantalla apagada. Quítalo para que pueda guiarte."
+
     private val DESTINATION_TYPES = setOf(4, 5, 6)
     private const val ROUNDABOUT_ENTER = 26
     private const val ROUNDABOUT_EXIT = 27
@@ -117,6 +130,12 @@ object NavEngine {
 
     private val _location = MutableStateFlow<UserLocation?>(null)
     val location: StateFlow<UserLocation?> = _location.asStateFlow()
+
+    private val _gpsLost = MutableStateFlow(false)
+
+    /** Con una ruta puesta, hace un rato que no llega ninguna posición buena: lo que se ve de la ruta es de antes. */
+    val gpsLost: StateFlow<Boolean> = _gpsLost.asStateFlow()
+    private var lastGpsAt = 0L
 
     /** Cada cuánto mira el sol el estilo automático. */
     private const val AUTO_THEME_CHECK_MS = 30_000L
@@ -195,6 +214,7 @@ object NavEngine {
     private var routeJob: Job? = null
     private var arrivalJob: Job? = null
     private var forgottenJob: Job? = null
+    private var gpsJob: Job? = null
 
     /** Para acabar sola una ruta que se ha quedado puesta sin querer. */
     @VisibleForTesting
@@ -217,6 +237,7 @@ object NavEngine {
         app = context.applicationContext
         prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
         AppSettings.init(app)
+        BatterySaver.init(app)
         places = PlacesStore(app)
         vehicles = VehiclesStore(app)
         VehicleTracker.init(app)
@@ -278,8 +299,8 @@ object NavEngine {
         voice.speak(text, interrupt)
     }
 
-    /** Lo de los radares de una ruta, que se oye también con «Solo radares»: el aviso [sound] y, detrás, [text]. */
-    private fun alertRadar(@RawRes sound: Int?, text: String?) {
+    /** Lo que se oye también con «Solo radares», como los propios radares de la ruta: el aviso [sound] y, detrás, [text]. */
+    private fun alert(@RawRes sound: Int?, text: String?) {
         if (_sound.value == SoundMode.SILENT) return
         sound?.let { onSound?.invoke(it) }
         text?.let { onSpeak?.invoke(it) }
@@ -353,7 +374,7 @@ object NavEngine {
     }
 
     /** Hace sonar el aviso de radar, para saber cómo es y a qué volumen está. */
-    fun sampleRadarSound() = alertRadar(R.raw.radar_ahead, null)
+    fun sampleRadarSound() = alert(R.raw.radar_ahead, null)
 
     /**
      * Apuntar o no dónde se queda el coche (Ajustes). Al desactivarlo también se olvida el que
@@ -389,7 +410,16 @@ object NavEngine {
     /** NeonNav está en pantalla (AppVisibility). */
     internal fun onAppVisible() {
         getReady()
+        BatterySaver.refresh()
         VehicleTracker.onAppVisible()
+    }
+
+    /**
+     * Se ha apagado la pantalla. Si con ella el ahorro de batería apaga el GPS de una ruta, se dice en el momento,
+     * con el móvil todavía en la mano. Con «Solo radares» también: sin GPS no suenan.
+     */
+    internal fun onScreenOff() {
+        if (_state.value is State.Navigating && BatterySaver.refresh()) alert(null, NO_GPS_SPEECH)
     }
 
     private fun refreshLocationUpdates() {
@@ -410,7 +440,15 @@ object NavEngine {
     @VisibleForTesting
     internal fun onRawLocation(loc: Location) {
         val p = LatLon(loc.latitude, loc.longitude)
-        val prev = lastRaw
+        if (_state.value is State.Navigating && isRough(loc)) {
+            // Para guiar es peor que nada: falla cientos de metros, así que parecería que te has salido de la
+            // ruta y se recalcularía desde donde no estás. Se espera a la siguiente buena.
+            lastRaw = loc
+            _rawFixes.tryEmit(loc)
+            forgotten.moved(p, SystemClock.elapsedRealtime(), doubt = 2.0 * loc.accuracy)
+            return
+        }
+        val prev = lastRaw?.takeUnless { isRough(it) }
         var speed = if (loc.hasSpeed()) loc.speed.toDouble() else -1.0
         if (speed < 0) {
             speed = 0.0
@@ -437,6 +475,7 @@ object NavEngine {
         val accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 20.0
         val st = _state.value
         if (st is State.Navigating) {
+            gpsWorks()
             forgotten.moved(p, SystemClock.elapsedRealtime())
             updateNavigation(st, p, speed, accuracy, loc.elapsedRealtimeNanos)
         } else {
@@ -445,6 +484,25 @@ object NavEngine {
         checkRadars(loc.elapsedRealtimeNanos)
         // El automático miró el sol de Gran Canaria a falta de ubicación: ahora, el de donde estás.
         if (!autoThemeHadLocation) checkAutoTheme()
+    }
+
+    private fun isRough(loc: Location) = loc.hasAccuracy() && loc.accuracy > GUIDE_ACCURACY_M
+
+    private fun gpsWorks() {
+        lastGpsAt = SystemClock.elapsedRealtime()
+        _gpsLost.value = false
+    }
+
+    /** Durante la ruta, mira de vez en cuando si siguen llegando posiciones buenas. */
+    private fun watchGps() {
+        gpsJob?.cancel()
+        gpsWorks()
+        gpsJob = scope.launch {
+            while (true) {
+                delay(GPS_CHECK_MS)
+                if (SystemClock.elapsedRealtime() - lastGpsAt >= GPS_LOST_MS) _gpsLost.value = true
+            }
+        }
     }
 
     /**
@@ -462,7 +520,7 @@ object NavEngine {
             is RadarWatch.Event.Near -> R.raw.radar_near
             else -> null
         }
-        alertRadar(sound, out.speech)
+        alert(sound, out.speech)
     }
 
     // ---------------------------------------------------------------- El coche
@@ -475,6 +533,7 @@ object NavEngine {
         getReady()
         if (carSessions++ == 0) tripStartNanos = SystemClock.elapsedRealtimeNanos()
         _inCar.value = true
+        BatterySaver.refresh()
         acquireLocation("car")
     }
 
@@ -488,6 +547,7 @@ object NavEngine {
             places.setParkedCar(parkedAfterTrip(places.parkedCar.value, lastRaw, tripStartNanos, now, System.currentTimeMillis()))
         }
         _inCar.value = false
+        BatterySaver.refresh()
         releaseLocation("car")
     }
 
@@ -526,11 +586,12 @@ object NavEngine {
 
     /**
      * La última posición, si dice dónde está el móvil ahora: la de hace unos segundos o, con el GPS puesto
-     * desde antes, también la de hace unos minutos (en un garaje se pierde la señal).
+     * desde antes, también la de hace unos minutos (en un garaje se pierde la señal). Si el GPS falta por el
+     * ahorro de batería, no: en esos minutos has seguido en marcha.
      */
     internal fun knownFix(): Location? {
         val fix = lastRaw ?: return null
-        val tracked = locationSource.running && fix.elapsedRealtimeNanos >= locationSource.startedNanos
+        val tracked = locationSource.running && fix.elapsedRealtimeNanos >= locationSource.startedNanos && !BatterySaver.cuttingNow
         val age = SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos
         return fix.takeIf { age in 0..(if (tracked) PARKED_MAX_AGE_NANOS else JUST_NOW_NANOS) }
     }
@@ -547,6 +608,7 @@ object NavEngine {
         val wasNavigating = _state.value is State.Navigating
         _state.value = State.Preview(dest, route = null, loading = true, error = null)
         if (wasNavigating) endNavigationSideEffects()
+        BatterySaver.refresh()
         acquireLocation("preview")
         routeJob = scope.launch {
             try {
@@ -587,8 +649,10 @@ object NavEngine {
         lastRerouteAt = 0L
         _state.value = State.Navigating(st.destination, route, computeProgress(route, 0.0, 0), rerouting = false)
         refreshLocationUpdates()
+        BatterySaver.refresh()
         NavigationService.start(app)
         watchForgotten()
+        watchGps()
         say(route.maneuvers.firstOrNull()?.verbalPre ?: "Iniciando ruta.", interrupt = true)
         freshRaw()?.let { onRawLocation(it) }
     }
@@ -635,6 +699,8 @@ object NavEngine {
 
     private fun endNavigationSideEffects() {
         forgottenJob?.cancel()
+        gpsJob?.cancel()
+        _gpsLost.value = false
         // (NavigationService se para solo: puede que siga haciendo falta, si vas en otro vehículo.)
         refreshLocationUpdates()
     }
