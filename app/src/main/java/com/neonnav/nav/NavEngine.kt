@@ -6,8 +6,10 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.SystemClock
+import androidx.annotation.RawRes
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
+import com.neonnav.R
 import com.neonnav.geo.Geo
 import com.neonnav.map.AutoTheme
 import com.neonnav.map.MapTheme
@@ -139,8 +141,10 @@ object NavEngine {
     @VisibleForTesting
     internal var clock: () -> Long = System::currentTimeMillis
 
-    private val _muted = MutableStateFlow(false)
-    val muted: StateFlow<Boolean> = _muted.asStateFlow()
+    private val _sound = MutableStateFlow(SoundMode.ALL)
+
+    /** Lo que se oye: todo, solo los radares o nada (el altavoz del mapa y el del coche). */
+    val sound: StateFlow<SoundMode> = _sound.asStateFlow()
 
     private val _inCar = MutableStateFlow(false)
 
@@ -222,8 +226,8 @@ object NavEngine {
         locationSource = LocationSource(app) { onRawLocation(it) }
         _themeChoice.value = prefs.getString("theme", "gta6") ?: "gta6"
         refreshTheme()
-        _muted.value = prefs.getBoolean("muted", false)
-        voice.muted = _muted.value
+        _sound.value = savedSound()
+        voice.muted = _sound.value == SoundMode.SILENT
         radarLoad?.cancel()
         radarLoad = scope.launch(Dispatchers.Default) {
             val list = Radars.load(app)
@@ -240,14 +244,28 @@ object NavEngine {
     @VisibleForTesting
     internal var onSpeak: ((String) -> Unit)? = null
 
+    /** Y los avisos sonoros (R.raw). */
+    @VisibleForTesting
+    internal var onSound: ((Int) -> Unit)? = null
+
     @VisibleForTesting
     internal fun setStateForTest(state: State) {
         _state.value = state
     }
 
+    /** Lo de la ruta: se dice solo con las indicaciones completas. */
     private fun say(text: String, interrupt: Boolean = false) {
+        if (_sound.value != SoundMode.ALL) return
         onSpeak?.invoke(text)
         voice.speak(text, interrupt)
+    }
+
+    /** Lo de los radares, que se oye también con «Solo radares»: el aviso [sound] y, detrás, [text]. */
+    private fun alertRadar(@RawRes sound: Int?, text: String?) {
+        if (_sound.value == SoundMode.SILENT) return
+        sound?.let { onSound?.invoke(it) }
+        text?.let { onSpeak?.invoke(it) }
+        if (sound != null) voice.alert(sound, text) else if (text != null) voice.speak(text)
     }
 
     // ---------------------------------------------------------------- Ajustes
@@ -300,14 +318,23 @@ object NavEngine {
 
     private fun here(): LatLon? = _location.value?.let { LatLon(it.lat, it.lon) }
 
-    fun toggleMute(): Boolean {
-        val m = !_muted.value
-        _muted.value = m
-        voice.muted = m
-        if (m) voice.stop()
-        prefs.edit().putBoolean("muted", m).apply()
-        return m
+    fun setSound(mode: SoundMode) {
+        _sound.value = mode
+        voice.muted = mode == SoundMode.SILENT
+        // Si ahora se oye menos, lo que se estaba diciendo se corta.
+        if (mode != SoundMode.ALL) voice.stop()
+        prefs.edit().putString("sound", mode.name).remove("muted").apply()
     }
+
+    /** Lo que se eligió. Hasta la 1.0.41 solo había voz o silencio ("muted"). */
+    private fun savedSound(): SoundMode {
+        val name = prefs.getString("sound", null)
+        return SoundMode.entries.firstOrNull { it.name == name }
+            ?: if (prefs.getBoolean("muted", false)) SoundMode.SILENT else SoundMode.ALL
+    }
+
+    /** Hace sonar el aviso de radar, para saber cómo es y a qué volumen está. */
+    fun sampleRadarSound() = alertRadar(R.raw.radar_ahead, null)
 
     /**
      * Apuntar o no dónde se queda el coche (Ajustes). Al desactivarlo también se olvida el que
@@ -407,7 +434,12 @@ object NavEngine {
         val out = radarWatch.update(u.lat, u.lon, u.bearing, u.speed, timeNanos / 1_000_000)
         _radar.value = out.warning
         out.event?.let { _radarEvents.tryEmit(it) }
-        out.speech?.let { say(it) }
+        val sound = when (out.event) {
+            is RadarWatch.Event.Ahead -> R.raw.radar_ahead
+            is RadarWatch.Event.Near -> R.raw.radar_near
+            else -> null
+        }
+        alertRadar(sound, out.speech)
     }
 
     // ---------------------------------------------------------------- El coche

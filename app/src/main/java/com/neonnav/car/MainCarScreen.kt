@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.neonnav.R
 import com.neonnav.nav.NavEngine
+import com.neonnav.nav.SoundMode
 import com.neonnav.util.Format
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -29,7 +30,7 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
     init {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(NavEngine.state, NavEngine.themeId, NavEngine.muted) { st, theme, muted -> signature(st, theme, muted) }
+                combine(NavEngine.state, NavEngine.themeId, NavEngine.sound) { st, theme, sound -> signature(st, theme, sound) }
                     .collect { sig -> if (sig != renderedSignature) invalidate() }
             }
         }
@@ -37,7 +38,7 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
 
     override fun onGetTemplate(): Template {
         val st = NavEngine.state.value
-        renderedSignature = signature(st, NavEngine.themeId.value, NavEngine.muted.value)
+        renderedSignature = signature(st, NavEngine.themeId.value, NavEngine.sound.value)
         return try {
             buildTemplate(st)
         } catch (e: Exception) {
@@ -65,7 +66,7 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
                         .addAction(searchAction())
                         .addAction(CarNav.iconAction(carContext, R.drawable.ic_star) { screenManager.push(PlacesCarScreen(carContext)) })
                         .addAction(themeAction())
-                        .addAction(muteAction())
+                        .addAction(soundAction())
                         .build(),
                 )
             }
@@ -114,7 +115,7 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
                 builder.setActionStrip(
                     ActionStrip.Builder()
                         .addAction(CarNav.titledAction("Salir", { NavEngine.stopNavigation() }))
-                        .addAction(muteAction())
+                        .addAction(soundAction())
                         .addAction(themeAction())
                         .build(),
                 )
@@ -154,12 +155,11 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
         CarToast.makeText(carContext, "Estilo: ${NavEngine.cycleTheme()}", CarToast.LENGTH_SHORT).show()
     }
 
-    private fun muteAction(): Action {
-        val muted = NavEngine.muted.value
-        return CarNav.iconAction(carContext, if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on) {
-            val nowMuted = NavEngine.toggleMute()
-            CarToast.makeText(carContext, if (nowMuted) "Voz silenciada" else "Voz activada", CarToast.LENGTH_SHORT).show()
-        }
+    /** El altavoz: cada toque pasa de todo a solo radares, a silencio y otra vez a todo, y dice cuál queda. */
+    private fun soundAction(): Action = CarNav.iconAction(carContext, NavEngine.sound.value.icon) {
+        val mode = NavEngine.sound.value.next
+        NavEngine.setSound(mode)
+        CarToast.makeText(carContext, mode.title, CarToast.LENGTH_SHORT).show()
     }
 
     private fun mapActionStrip(): ActionStrip = ActionStrip.Builder()
@@ -170,7 +170,7 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
         .build()
 
     /** Solo se repinta la plantilla cuando cambia algo que se ve (no en cada posición GPS). */
-    private fun signature(st: NavEngine.State, theme: String, muted: Boolean): String {
+    private fun signature(st: NavEngine.State, theme: String, sound: SoundMode): String {
         val base = when (st) {
             NavEngine.State.Idle -> "idle"
             is NavEngine.State.Preview ->
@@ -182,7 +182,7 @@ class MainCarScreen(carContext: CarContext, private val renderer: CarMapRenderer
             }
             is NavEngine.State.Arrived -> "arrived|${st.destination}"
         }
-        return "$base|$theme|$muted"
+        return "$base|$theme|$sound"
     }
 
     private companion object {

@@ -105,8 +105,7 @@ class RadarTest {
     fun warnsOnceAheadInItsDirection() {
         val watch = RadarWatch(listOf(north))
         val out = drive(watch, from = move(28.0, -15.4, 180.0, 1200.0), heading = 0.0, speed = 25.0, seconds = 85)
-        val events = out.mapNotNull { it.event }
-        assertEquals(1, events.size)
+        assertEquals(1, out.count { it.event is RadarWatch.Event.Ahead })
         val first = out.first { it.warning != null }
         assertTrue("Avisa a unos 22 s: ${first.warning!!.distance}", first.warning!!.distance in 500.0..560.0)
         val said = out.mapNotNull { it.speech }
@@ -126,9 +125,30 @@ class RadarTest {
         val side = move(28.0, -15.4, 90.0, 1500.0)
         val near = Radar("p", side.first, side.second, Radar.Kind.FIXED, 50, listOf(0.0), "Paralela")
         val out = drive(RadarWatch(far + near + north), from = move(28.0, -15.4, 180.0, 1200.0), heading = 0.0, speed = 25.0, seconds = 85)
-        val events = out.mapNotNull { it.event }
-        assertEquals(1, events.size)
-        assertEquals("n", (events[0] as RadarWatch.Event.Ahead).radar.id)
+        assertEquals(listOf("n"), out.mapNotNull { it.event as? RadarWatch.Event.Ahead }.map { it.radar.id })
+        assertEquals(listOf("n"), out.mapNotNull { it.event as? RadarWatch.Event.Near }.map { it.radar.id })
+    }
+
+    @Test
+    fun aSecondAlertComesJustBeforePassingIt() {
+        for (kmh in listOf(50, 90, 120)) {
+            val speed = kmh / 3.6
+            val out = drive(RadarWatch(listOf(north)), from = move(28.0, -15.4, 180.0, 1200.0), heading = 0.0, speed = speed, seconds = 110)
+            val near = out.mapNotNull { it.event as? RadarWatch.Event.Near }.single()
+            // Quedan entre 5 y 6 segundos: con una posición por segundo no se puede afinar más.
+            assertTrue("A $kmh km/h, a ${near.distance} m", near.distance / speed in 4.9..6.01)
+            val at = out.indexOfFirst { it.event is RadarWatch.Event.Near }
+            assertTrue("Después del primero, con tiempo para la frase", at - out.indexOfFirst { it.event is RadarWatch.Event.Ahead } >= 5)
+            assertNull("Solo suena", out[at].speech)
+        }
+    }
+
+    @Test
+    fun aLateFirstAlertHasNoSecondOne() {
+        // Entras en su calle a 150 m del radar: el segundo le pisaría la frase al primero.
+        val out = drive(RadarWatch(listOf(north)), from = move(28.0, -15.4, 180.0, 150.0), heading = 0.0, speed = 14.0, seconds = 20)
+        assertTrue(out.first().event is RadarWatch.Event.Ahead)
+        assertEquals(1, out.count { it.event != null })
     }
 
     @Test
@@ -168,6 +188,8 @@ class RadarTest {
         val out = drive(RadarWatch(listOf(start, end)), from = move(28.0, -15.4, 0.0, 800.0), heading = 180.0, speed = 20.0, seconds = 160)
         val said = out.mapNotNull { it.speech }
         assertTrue(said.toString(), said.first().startsWith("Radar de tramo a"))
+        // El segundo aviso, al llegar al inicio; en el fin no, que ya se va midiendo la media.
+        assertEquals(listOf("s"), out.mapNotNull { it.event as? RadarWatch.Event.Near }.map { it.radar.id })
         val inside = out.mapNotNull { it.warning }.filter { it.inSection }
         assertTrue("Dentro del tramo", inside.size > 60)
         assertEquals(72, inside.last().averageKmh)

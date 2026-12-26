@@ -16,6 +16,7 @@ import kotlin.math.sin
  * - Se avisa de un radar que está delante (a menos de 45° de tu rumbo), en tu sentido de la marcha
  *   (los de autopista vigilan una sola calzada) y a unos 22 segundos o menos (entre 250 y 900 m).
  *   Por debajo de 15 km/h no se avisa de ninguno nuevo.
+ * - Unos 6 segundos antes de pasar por su lado hay un segundo aviso ([Event.Near]), que solo suena.
  * - El aviso dura hasta pasarlo: cuando te alejas después de haber estado al lado, cuando queda
  *   detrás o cuando te desvías.
  * - El radar de tramo se avisa igual al llegar a su inicio. Desde ahí hasta su fin se lleva tu
@@ -42,6 +43,9 @@ class RadarWatch(private val radars: List<Radar>) {
         /** Empieza el aviso de un radar fijo o del inicio de un tramo. */
         data class Ahead(val radar: Radar, val distance: Double) : Event
 
+        /** Estás a punto de pasar por el radar (o por el inicio del tramo) del que ya se avisó. */
+        data class Near(val radar: Radar, val distance: Double) : Event
+
         /** Se ha pasado el fin de un tramo. [radar] es su inicio (con su límite). */
         data class SectionEnd(val radar: Radar, val averageKmh: Int?) : Event
     }
@@ -57,6 +61,7 @@ class RadarWatch(private val radars: List<Radar>) {
 
     private var active: Radar? = null
     private var closest = Double.MAX_VALUE
+    private var nearDone = false
     private var run: Run? = null
     private val passedAt = HashMap<String, Long>()
 
@@ -70,7 +75,11 @@ class RadarWatch(private val radars: List<Radar>) {
             val d = Geo.distance(lat, lon, r.lat, r.lon)
             closest = min(closest, d)
             when (leaving(r, d, closest, lat, lon, heading, speed)) {
-                Leave.STAY -> return Update(Warning(r, d, false, null, over(speed, r.limit)), null, null)
+                Leave.STAY -> {
+                    val near = !nearDone && d <= near(speed)
+                    if (near) nearDone = true
+                    return Update(Warning(r, d, false, null, over(speed, r.limit)), if (near) Event.Near(r, d) else null, null)
+                }
                 Leave.PASSED -> {
                     passedAt[r.id] = nowMs
                     active = null
@@ -101,6 +110,8 @@ class RadarWatch(private val radars: List<Radar>) {
         val r = best ?: return NONE
         active = r
         closest = bestD
+        // Si el primero ya sale tarde (al entrar en su calle, por ejemplo), el segundo le pisaría la frase.
+        nearDone = bestD < near(speed) + speed * 5.0
         return Update(Warning(r, bestD, false, null, over(speed, r.limit)), Event.Ahead(r, bestD), speech(r, bestD))
     }
 
@@ -236,6 +247,9 @@ class RadarWatch(private val radars: List<Radar>) {
 
         /** Hasta dónde se avisa: unos 22 segundos a tu velocidad, entre 250 y 900 m. */
         fun reach(speed: Double): Double = (speed * 22.0).coerceIn(250.0, 900.0)
+
+        /** Desde dónde estás a punto de pasarlo: unos 6 segundos a tu velocidad, entre 60 y 200 m. */
+        fun near(speed: Double): Double = (speed * 6.0).coerceIn(60.0, 200.0)
 
         /** Diferencia entre dos rumbos, de 0 a 180 grados. */
         fun angle(a: Double, b: Double): Double {

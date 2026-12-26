@@ -4,7 +4,7 @@
     <string name="search_hint">¿A dónde vamos?</string>
     <string name="clear">Borrar</string>
     <string name="theme">Estilo del mapa</string>
-    <string name="mute">Silenciar voz</string>
+    <string name="sound">Sonido: %1$s</string>
     <string name="recenter">Centrar en mí</string>
     <string name="favorite">Favorito</string>
     <string name="home_set">Guardar como casa</string>

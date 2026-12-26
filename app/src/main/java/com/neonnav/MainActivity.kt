@@ -69,6 +69,7 @@ import com.neonnav.model.LatLon
 import com.neonnav.nav.AppSettings
 import com.neonnav.nav.ManeuverIcons
 import com.neonnav.nav.NavEngine
+import com.neonnav.nav.SoundMode
 import com.neonnav.nav.PlacesStore
 import com.neonnav.net.PhotonGeocoder
 import com.neonnav.places.Area
@@ -172,6 +173,7 @@ class MainActivity : AppCompatActivity() {
 
     // Misiones: panel, ficha, editor y "misión completada" (ver MissionsUi).
     private lateinit var missionsUi: MissionsUi
+    private lateinit var soundMenu: SoundMenu
 
     /** Galería del sistema para las fotos de las misiones (no pide permisos). */
     private val imagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -378,8 +380,9 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 launch {
-                    NavEngine.muted.collect { muted ->
-                        b.btnMute.setImageResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on)
+                    NavEngine.sound.collect { mode ->
+                        b.btnSound.setImageResource(mode.icon)
+                        b.btnSound.contentDescription = getString(R.string.sound, mode.title)
                     }
                 }
             }
@@ -423,6 +426,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        soundMenu.close()
         if (!gpsWhileResumed) NavEngine.releaseLocation("phone")
         b.mapView.onStop()
         super.onStop()
@@ -1681,10 +1685,13 @@ class MainActivity : AppCompatActivity() {
         b.btnTheme.setOnClickListener {
             toast("Estilo: ${NavEngine.cycleTheme()}")
         }
-        b.btnMute.setOnClickListener {
-            val muted = NavEngine.toggleMute()
-            toast(if (muted) "Voz silenciada" else "Voz activada")
+        soundMenu = SoundMenu(b.btnSound) { mode ->
+            NavEngine.setSound(mode)
+            toast(mode.title)
+            // Para saber cómo suena, y a qué volumen, sin esperar a un radar.
+            if (mode == SoundMode.RADARS) NavEngine.sampleRadarSound()
         }
+        b.btnSound.setOnClickListener { soundMenu.show(NavEngine.sound.value, accent, cardColor) }
         b.btnRecenter.setOnClickListener {
             if (NavEngine.location.value == null) {
                 toast(if (NavEngine.hasLocationPermission()) "Buscando señal GPS…" else "Falta el permiso de ubicación")
@@ -2049,7 +2056,7 @@ class MainActivity : AppCompatActivity() {
         listOf<View>(b.banner, b.searchCard, b.resultsContainer, b.bottomPanel, b.placeCard).forEach { it.background = card() }
         // La lista de resultados, casi opaca: es mucho texto encima de un mapa lleno de nombres.
         b.resultsSheet.background = card().apply { setColor(ColorUtils.setAlphaComponent(cardColor, 0xF7)) }
-        listOf<View>(b.btnSettings, b.btnTheme, b.btnMute, b.btnRecenter).forEach { it.background = round() }
+        listOf<View>(b.btnSettings, b.btnTheme, b.btnSound, b.btnRecenter).forEach { it.background = round() }
         val accentList = ColorStateList.valueOf(accent)
         b.btnPrimary.backgroundTintList = accentList
         // Texto negro sobre acentos claros (el rosa de GTA VI, el de Vice '86); blanco sobre los oscuros (el morado de GTA V).
